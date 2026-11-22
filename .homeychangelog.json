@@ -88,5 +88,8 @@
   },
   "2.9.0": {
     "en": "NEW: Water Monitor shows the home's water use and cost, today, by month and by year, split into uses such as showers and washroom visits."
+  },
+  "2.9.1": {
+    "en": "FIX: The Sauna is ready when it reaches the temperature it learns from the stove's thermostat, not at a short drop in power, and only one Water Monitor can be added per home."
   }
 }
