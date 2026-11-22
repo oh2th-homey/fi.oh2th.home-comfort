@@ -27,10 +27,9 @@ Add device → Adaptive Home Comfort → **Sauna**, then choose:
 1. **Heating**: the stove draws power, or (without a meter) the temperature rises by a few degrees
    within ten minutes. **Sauna heating started** runs, with Expected ready.
 2. **Ready**, once per session, at whichever comes first:
-   - the stove's thermostat switching the elements off for the first time (with a power meter, once
-     the sauna is warm),
-   - the **Ready temperature** (settings, optional), or for a wood-burning stove the learned or
-     default ready temperature (60 °C).
+   - the sauna reaching the learned ready temperature (60 °C until one is learned),
+   - with a power meter, the stove's thermostat keeping the elements off for 3 minutes, once the
+     sauna is warm. Shorter drops in power don't count.
    **Sauna ready** runs. The sauna keeps getting warmer after this while the stove is on; that is
    normal.
 3. **In use**: the first löyly (the humidity jumps once the sauna is warm). **Sauna bathing
@@ -50,9 +49,18 @@ falls a few degrees during the session.
 
 ## Learned
 
-At each first switch-off of the thermostat the device learns the sauna temperature then (**Ready
-at**) and how fast it heated up (**Heats up**, per hour). The ready temperature as the sensor sees
-it depends on where the sensor hangs, so it is learned rather than set.
+The stove's target temperature is set on the stove itself, so the device learns it, once per
+session:
+
+- **Electric stove**: the sauna temperature when the thermostat first keeps the elements off for 3
+  minutes. It is learned when the power comes back on, or at once when the stove switch shows the
+  stove is still on, so a stove switched off by hand is not learned.
+- **Wood-burning stove**: the temperature when bathing starts, or without that the session's
+  highest.
+
+It shows as **Ready at**, with how fast the sauna heated up (**Heats up**, per hour). Each session
+moves them part of the way, so one odd session doesn't change them much. The temperature the sensor
+sees depends on where it hangs, which is why it is learned rather than set.
 
 ## Flow cards
 

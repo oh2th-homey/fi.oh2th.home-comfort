@@ -18,6 +18,7 @@ module.exports = class saunaDevice extends mainDevice {
   async onInitDevice() {
     this.sourceListeners = {};
     this.session = this.getStoreValue('session') || null;
+    await this.dropOldModel();
     await this.subscribeSources();
   }
 
@@ -181,7 +182,6 @@ module.exports = class saunaDevice extends mainDevice {
       humidity: this.hasCapability(HUMIDITY) ? this.humidity() : null,
       power: powerMax,
       dropped: powerMin === null ? null : powerMin <= sauna.HEAT_W,
-      readySet: this.getSetting('ready_temperature'),
       learnedReady: model && model.ready,
       maxHours: this.getSetting('max_hours'),
       switchOn: this.stoveSwitch()
@@ -212,6 +212,17 @@ module.exports = class saunaDevice extends mainDevice {
     if (state !== 'on' && state !== 'off') throw new Error(this.homey.__('error.invalid_value', { value: state }));
     await this.setStoreValue('stoveSwitch', { on: state === 'on', at: Date.now() });
     return true;
+  }
+
+  /**
+   * @description A model learned under an older rule (lib/sauna.js MODEL_VERSION) is dropped and learned again.
+   */
+  async dropOldModel() {
+    const model = this.getStoreValue('model');
+    if (!model || model.version === sauna.MODEL_VERSION) return;
+    this.log(`${this.getName()} - learned model from an older rule dropped (ready ${model.ready} °C, ${model.sessions} sessions)`);
+    await this.unsetStoreValue('model').catch(this.error);
+    await this.setSettings({ learned_ready: '-', learned_rate: '-' }).catch(this.error);
   }
 
   async learn(sample) {
@@ -249,7 +260,7 @@ module.exports = class saunaDevice extends mainDevice {
    */
   expectedReady(at) {
     const model = this.getStoreValue('model') || {};
-    const ready = sauna.readyTemperature(this.getSetting('ready_temperature'), model.ready);
+    const ready = sauna.readyTemperature(model.ready);
     const minutes = sauna.minutesToReady(this.session, { now: at, temperature: this.temperature(), ready, learnedRate: model.rate });
     if (minutes === null) return { minutes, text: this.homey.__('water.start.none') };
     if (minutes === 0) return { minutes, text: this.homey.__('water.start.now') };

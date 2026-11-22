@@ -6,23 +6,6 @@
     },
     "children": [
       {
-        "id": "ready_temperature",
-        "type": "number",
-        "label": {
-          "en": "Ready temperature"
-        },
-        "value": 0,
-        "min": 0,
-        "max": 110,
-        "step": 1,
-        "units": {
-          "en": "°C"
-        },
-        "hint": {
-          "en": "Optional: ready when the sauna sensor reaches this. 0 = when the stove's thermostat first switches off (with a power meter), or the learned temperature."
-        }
-      },
-      {
         "id": "max_hours",
         "type": "number",
         "label": {
@@ -55,7 +38,7 @@
         },
         "value": "-",
         "hint": {
-          "en": "The sauna sensor's temperature when the stove's thermostat first switches off."
+          "en": "The sauna sensor's temperature when the stove's thermostat switches the elements off (wood: when bathing starts). Ready from then on at this temperature; 60 °C until learned."
         }
       },
       {
@@ -66,7 +49,7 @@
         },
         "value": "-",
         "hint": {
-          "en": "From switching on to ready, per hour."
+          "en": "From switching on to that temperature, per hour."
         }
       }
     ]
