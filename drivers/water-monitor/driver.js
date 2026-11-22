@@ -9,13 +9,31 @@ const { chosenCategories, CATEGORIES } = require('../../lib/water-use');
  * litres and measure_water (l/min; or measure_water_flow, lib/members.js) for the flow and the uses. One page pairs and repairs.
  */
 module.exports = class waterMonitorDriver extends mainDriver {
+  /**
+   * @description Pairing: one Water Monitor for the home, like the Home Controller; the water consumers (Hot Tub,
+   * Washing Machine, Dishwasher) find it by themselves. When it exists already, the page names it instead of the form.
+   */
   async onPair(session) {
-    session.setHandler('get_monitor_sources', async () => this.sourcesView(null));
-    session.setHandler('create_monitor', async ({ name, meter, categories }) => ({
-      name: name || this.homey.__('pair.monitor.name'),
-      data: { id: `water-monitor-${crypto.randomUUID()}` },
-      store: { meter: await this.checkMeter(meter), categories: chosenCategories(categories) }
-    }));
+    session.setHandler('get_monitor_sources', async () => {
+      this.checkNoMonitor();
+      return this.sourcesView(null);
+    });
+    session.setHandler('create_monitor', async ({ name, meter, categories }) => {
+      this.checkNoMonitor();
+      return {
+        name: name || this.homey.__('pair.monitor.name'),
+        data: { id: `water-monitor-${crypto.randomUUID()}` },
+        store: { meter: await this.checkMeter(meter), categories: chosenCategories(categories) }
+      };
+    });
+  }
+
+  /**
+   * @description Throws when the home has a Water Monitor already.
+   */
+  checkNoMonitor() {
+    const [existing] = this.getDevices();
+    if (existing) throw new Error(this.homey.__('pair.monitor.exists', { name: existing.getName() }));
   }
 
   async onRepair(session, device) {

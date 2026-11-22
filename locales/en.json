@@ -118,6 +118,7 @@
       "meter_only": "Litres from the meter reading. Without a flow there are no uses.",
       "flow_only": "Litres and uses from the flow.",
       "no_meter": "Choose the house water meter.",
+      "exists": "You already have the Water Monitor \"__name__\". One is enough for the whole home, so keep using it.",
       "categories": "Water uses",
       "categories_hint": "Tick the kinds of water use the home has. A use is Unknown until a Last use was button labels it; after a few labels, clear matches are counted by themselves. Needs a meter with a flow."
     }

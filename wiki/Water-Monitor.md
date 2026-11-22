@@ -10,6 +10,9 @@ device of any app with Homey's standard **Water meter** (`meter_water`, m³) and
 (`measure_water`, l/min). A flow as `measure_water_flow` in l/min works too, as some water meter
 apps (for example Aquaro) report it.
 
+A home has one Water Monitor, like the Home Controller: once it is added, pairing another one
+shows the existing one instead.
+
 - With both, the litres come from the meter reading and the uses from the flow.
 - With the meter reading only, the litres are counted but there are no uses.
 - With the flow only, the litres are counted from the flow.
