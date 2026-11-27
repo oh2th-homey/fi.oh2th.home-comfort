@@ -29,7 +29,7 @@ mode), the price now and Boost (on, off, toggle). The app adds these:
 - Conditions: **Heating ready is on**, **State is**.
 - Triggers: **Heating demand started** and **Heating demand stopped**, with the target temperature
   and the reason; **State changed**, with the state; **Filter cycles planned** (Hot Tub, see
-  [Filter cycles](Hot-Tub-and-Water-Heater#filter-cycles-hot-tub)), with each cycle's start and
+  [Filter cycles](Hot-Tub-and-Water-Heater#filter-cycles-hot-tub)), with each cycle's start, length and
   whether it runs; **Ready time skipped** (over the price limit), with the ready time, the price
   and the limit; **Heating planned** and **Heating started for a ready time** (once each per ready
   time), with the ready time, expected start and ready, target temperature and reason; Heating

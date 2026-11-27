@@ -226,7 +226,24 @@
           }
         ],
         "hint": {
-          "en": "The tub's own filter cycles, which also heat. Planned in the cheapest quarters of their windows once the next day's prices are known; the Filter cycles planned card gives the start times to your flow."
+          "en": "The tub's own filter cycles, which also heat. Filtering a day is split over them in the cheapest quarters of their windows once the next day's prices are known; the Filter cycles planned card gives the start times and lengths to your flow."
+        }
+      },
+      {
+        "id": "filter_minutes",
+        "type": "number",
+        "label": {
+          "en": "Filtering a day"
+        },
+        "value": 180,
+        "min": 15,
+        "max": 720,
+        "step": 15,
+        "units": {
+          "en": "min"
+        },
+        "hint": {
+          "en": "Total of both cycles. Cycle 1 gets at least as much as cycle 2, and all of it when cycle 2 doesn't run."
         }
       },
       {
@@ -249,23 +266,6 @@
         "value": "06:00"
       },
       {
-        "id": "filter1_minutes",
-        "type": "number",
-        "label": {
-          "en": "Cycle 1 length"
-        },
-        "value": 120,
-        "min": 15,
-        "max": 720,
-        "step": 15,
-        "units": {
-          "en": "min"
-        },
-        "hint": {
-          "en": "The same length as set on the tub's own filter cycle card."
-        }
-      },
-      {
         "id": "filter2_from",
         "type": "text",
         "label": {
@@ -285,37 +285,20 @@
         "value": "18:00"
       },
       {
-        "id": "filter2_minutes",
+        "id": "filter2_min_minutes",
         "type": "number",
         "label": {
-          "en": "Cycle 2 length"
+          "en": "Cycle 2 at least"
         },
-        "value": 60,
+        "value": 15,
         "min": 15,
-        "max": 720,
+        "max": 360,
         "step": 15,
         "units": {
           "en": "min"
         },
         "hint": {
-          "en": "The same length as set on the tub's own filter cycle card."
-        }
-      },
-      {
-        "id": "filter2_price_limit",
-        "type": "number",
-        "label": {
-          "en": "Cycle 2 price limit"
-        },
-        "value": 0,
-        "min": 0,
-        "max": 10,
-        "step": 0.01,
-        "units": {
-          "en": "/kWh"
-        },
-        "hint": {
-          "en": "Skip the cycle on a day when its cheapest time costs more per kWh on average. 0 = always runs."
+          "en": "Cycle 2 gets more only when its hours are cheaper. At most half of Filtering a day. Skipped on a day when it costs over Expensive above (Home Controller)."
         }
       },
       {
