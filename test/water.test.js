@@ -1297,6 +1297,33 @@ test('decide: a Hot Tub skips a ready time when its main heating, just before it
   assert.strictEqual(water.decide({ ...tub, now: late, quarters: dayPrices(late), heatingNow: true }).skip, false);
 });
 
+test('decide: a skipped ready time stays skipped to its end, also once its start passes (issue #52)', () => {
+  const day = midnight(TZ, '2026-11-13');
+  const use = { start: day + 18 * H, end: day + 19 * H + 30 * 60000 };
+  const tub = { ...base, keep: null, temperature: 29, outdoor: 0, useList: [use], priceLimit: 0.12, ceiling: 0.12, usePriceSkips: false };
+  // Inside its own time, in a quarter under the ceiling: without the skip it heats and holds ready (in use).
+  const late = day + 19 * H + 15 * 60000;
+  const cheap = water.quarterPrices(Array(96 * 2).fill(0.02), day, 15, late, 36 * H);
+  const inUse = water.decide({ ...tub, now: late, quarters: cheap });
+  assert.strictEqual(inUse.reason.code, 'in_use_heat');
+  const skipped = water.decide({ ...tub, now: late, quarters: cheap, skippedFor: use.start });
+  assert.strictEqual(skipped.demand, false);
+  assert.strictEqual(skipped.skip, true);
+  assert.strictEqual(skipped.reason.code, 'skipped');
+  // Before its start: no pre-heating once it was skipped, although the prices would now allow it.
+  const night = day + 2 * H;
+  const allowed = water.decide({ ...tub, now: night, quarters: water.quarterPrices(Array(96 * 2).fill(0.02), day, 15, night, 36 * H) });
+  assert.strictEqual(allowed.skip, false);
+  assert.strictEqual(water.decide({ ...tub, now: night, quarters: water.quarterPrices(Array(96 * 2).fill(0.02), day, 15, night, 36 * H), skippedFor: use.start }).demand, false);
+  // Another ready time isn't affected.
+  assert.strictEqual(water.decide({ ...tub, now: late, quarters: cheap, skippedFor: use.start - 24 * H }).reason.code, 'in_use_heat');
+  // Heating ready on by hand (a forced one-off from now) heats, the skipped one before it stays skipped.
+  const forced = { start: late, end: late + 12 * H, force: true };
+  const byHand = water.decide({ ...tub, now: late, quarters: cheap, useList: [use, forced], skippedFor: use.start });
+  assert.strictEqual(byHand.demand, true);
+  assert.strictEqual(byHand.reason.code, 'in_use_heat');
+});
+
 test('isStill: by the flow and the saved still stretch; after a restart the saved stretch decides', () => {
   const H = 3600000;
   const now = 10 * H;

@@ -232,7 +232,8 @@ module.exports = class waterDevice extends mainDevice {
    */
   activeUse(now) {
     const [use] = this.useList(now);
-    if (!use) return null;
+    // Skipped over the price limit: not in use, Heating ready on by hand starts its own (issue #52).
+    if (!use || (use.start === this.getStoreValue('skipAnnounced') && !use.force)) return null;
     return use.start <= now || this.getStoreValue('reachedFor') === use.start ? use : null;
   }
 
@@ -984,6 +985,7 @@ module.exports = class waterDevice extends mainDevice {
         holdBefore: settings.hold_before,
         readyAhead: settings.ready_ahead,
         reachedFor: this.getStoreValue('reachedFor'),
+        skippedFor: this.getStoreValue('skipAnnounced'),
         filters: this.filterList(now),
         filterTarget: this.getStoreValue('filterTarget'),
         // A water heater heats to full on its own thermostat: nothing to hold through the use.
