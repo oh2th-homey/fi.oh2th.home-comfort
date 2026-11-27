@@ -80,8 +80,10 @@ form, a virtual device updated by a flow can pass it on. To change the choices l
 - **Target temperature** (the dial): the temperature to reach for each ready time. The dial's text
   follows the mode (heating towards it in Automatic and Heat), not whether the heater heats now:
   that is the **Heating demand** button and the **State**.
-- **Rest temperature** (Hot Tub): the **Rest temperature** setting, shown so a flow can use it
-  on any path (for example also after **Heating ready turned off**).
+- **Rest temperature** (Hot Tub): what the tub holds between ready times with its own filter
+  cycles, below the target temperature. Set it here. A flow that puts the tub to
+  rest reads it here (on any path), or as the token on **Heating demand stopped**. Until
+  **Filter heats to** is learned, the plan counts the filter cycles heating to it.
 - **Heating ready** (button): on while the water is held at the target temperature.
   Turn it on to use it now: it heats to the target temperature right away, whatever the price
   (also over **Expensive above**), and holds it until you turn it off, at most as long as set in
@@ -121,10 +123,6 @@ form, a virtual device updated by a flow can pass it on. To change the choices l
   The Hot Tub has no Keep: between ready times its own controller holds the water with its filter
   cycles and frost protection.
 - **Maximum**: heating demand always stops here.
-- **Rest temperature** (Hot Tub): what the tub holds between ready times with its own filter
-  cycles, below the target temperature. **Heating demand stopped** gives it as a token, for the
-  flow that puts the tub to rest. Until **Filter heats to** is learned, the plan counts the filter
-  cycles heating to it.
 - **Ready time**: **Ready at** (the time of day you want the water ready, empty for none), **Ready
   ahead** (0–30 minutes: be ready this long before it, default 15), **Keep ready for**, the days
   of the week, **Hold before ready time** and **Ready by hand at most**. One-off ready times and
