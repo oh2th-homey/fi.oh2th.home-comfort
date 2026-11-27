@@ -80,10 +80,12 @@ form, a virtual device updated by a flow can pass it on. To change the choices l
 - **Target temperature** (the dial): the temperature to reach for each ready time. The dial's text
   follows the mode (heating towards it in Automatic and Heat), not whether the heater heats now:
   that is the **Heating demand** button and the **State**.
-- **Rest temperature** (Hot Tub): what the tub holds between ready times with its own filter
-  cycles, below the target temperature. Set it here. A flow that puts the tub to
-  rest reads it here (on any path), or as the token on **Heating demand stopped**. Until
-  **Filter heats to** is learned, the plan counts the filter cycles heating to it.
+- **Rest temperature** (Hot Tub): what the tub aims to hold between ready times with its own
+  filter cycles, below the target temperature. Best effort, not a limit: when prices are high and
+  filter cycles and ready times are skipped, the water may cool below it until prices drop. Set it
+  here. A flow that puts the tub to rest reads it here (on any path), or as the token on
+  **Heating demand stopped**. Until **Filter heats to** is learned, the plan counts the filter
+  cycles heating to it.
 - **Heating ready** (button): on while the water is held at the target temperature.
   Turn it on to use it now: it heats to the target temperature right away, whatever the price
   (also over **Expensive above**), and holds it until you turn it off, at most as long as set in
