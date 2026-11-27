@@ -6,6 +6,8 @@ const water = require('../../lib/water');
 
 // An outdoor spa without any outdoor temperature plans as if it were freezing: safe, not cheap.
 const UNKNOWN_OUTDOOR = 0;
+// The Rest temperature setting shown on the device, so a flow can read it on any path.
+const REST = 'target_temperature.rest';
 const FILTER_KEYS = ['filter_cycles', 'filter_minutes', 'filter2_min_minutes', 'filter1_from', 'filter1_to', 'filter2_from', 'filter2_to'];
 
 module.exports = class spaDevice extends waterDevice {
@@ -40,6 +42,20 @@ module.exports = class spaDevice extends waterDevice {
     return null;
   }
 
+  /**
+   * @description The Rest temperature as a read-only capability (issue #55): its options again for devices that got it
+   * on an update (all of them together), and its value from the setting.
+   */
+  async checkCapabilities() {
+    const result = await super.checkCapabilities();
+    if (this.hasCapability(REST)) {
+      const options = (this.driver.manifest.capabilitiesOptions || {})[REST];
+      if (options) await this.setCapabilityOptions(REST, options).catch(this.error);
+      await this.setValue(REST, this.restTemperature());
+    }
+    return result;
+  }
+
   restTemperature() {
     const rest = this.getSetting('rest_temperature');
     return typeof rest === 'number' && Number.isFinite(rest) ? rest : null;
@@ -62,6 +78,7 @@ module.exports = class spaDevice extends waterDevice {
     if (misfit === 'window1' || misfit === 'window2') throw new Error(this.homey.__('water.error.filter_window', { n: misfit.slice(-1) }));
     if (misfit) throw new Error(this.homey.__(`water.error.filter_${misfit}`));
     await super.onSettings({ oldSettings, newSettings, changedKeys });
+    if (changedKeys.includes('rest_temperature') && this.hasCapability(REST)) await this.setValue(REST, rest);
     // Lengths round up to whole 15 minutes, as planned: shown so in the settings (written once these are saved).
     const rounded = {};
     for (const key of ['filter_minutes', 'filter2_min_minutes']) {
