@@ -91,5 +91,8 @@
   },
   "2.9.1": {
     "en": "FIX: The Sauna is ready when it reaches the temperature it learns from the stove's thermostat, not at a short drop in power, and only one Water Monitor can be added per home."
+  },
+  "2.9.2": {
+    "en": "FIX: A Hot Tub ready time skipped over the price limit no longer heats or turns Heating ready on later, and the Outdoor temperature follows the Home Controller."
   }
 }
