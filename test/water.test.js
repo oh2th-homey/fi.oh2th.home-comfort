@@ -868,58 +868,105 @@ function quartersFrom(date, price) {
   return Array.from({ length: 96 * 2 }, (_, i) => ({ start: start + i * Q, price: price(Math.floor((i % 96) / 4), i % 4) }));
 }
 
-test('filterTimes: the cheapest run inside each window, ties to the earliest', () => {
-  // Cheap 03:00–05:00 at night, 14:15–15:15 in the afternoon, the rest 0.10.
+const atHour = (date) => (ms) => (ms - midnight(TZ, date)) / H;
+
+test('filterTimes: Filtering a day split for the lowest cost, the day cycle at its least when the night is cheaper (#54)', () => {
+  // Cheap 03:00–06:00 at night, one cheaper quarter 14:15 in the afternoon, the rest 0.10.
   const quarters = quartersFrom('2026-11-14', (h, q) => {
-    if (h === 3 || h === 4) return 0.02;
-    if ((h === 14 && q >= 1) || (h === 15 && q === 0)) return 0.05;
+    if (h >= 3 && h < 6) return 0.02;
+    if (h === 14 && q === 1) return 0.05;
     return 0.1;
   });
-  const [night, day] = water.filterTimes({ quarters, date: '2026-11-14', timeZone: TZ, cycles: CYCLES });
-  const at = (ms) => (ms - midnight(TZ, '2026-11-14')) / H;
-  assert.deepStrictEqual([at(night.start), at(night.end), night.runs], [3, 5, true]);
+  const [night, day] = water.filterTimes({ quarters, date: '2026-11-14', timeZone: TZ, cycles: CYCLES, total: 180, dayMinimum: 15 });
+  const at = atHour('2026-11-14');
+  assert.deepStrictEqual([at(night.start), at(night.end), night.minutes, night.runs], [3, 5.75, 165, true]);
   assert.ok(Math.abs(night.price - 0.02) < 1e-9);
-  assert.deepStrictEqual([at(day.start), at(day.end), day.runs], [14.25, 15.25, true]);
-  // All equal: the earliest start in the window.
-  const flat = water.filterTimes({ quarters: quartersFrom('2026-11-14', () => 0.1), date: '2026-11-14', timeZone: TZ, cycles: CYCLES });
-  assert.deepStrictEqual(flat.map((c) => at(c.start)), [0, 13]);
+  assert.deepStrictEqual([at(day.start), at(day.end), day.minutes, day.runs], [14.25, 14.5, 15, true]);
+  // All equal: the least day cycle, both at the earliest start in their windows.
+  const flat = water.filterTimes({ quarters: quartersFrom('2026-11-14', () => 0.1), date: '2026-11-14', timeZone: TZ, cycles: CYCLES, total: 180, dayMinimum: 15 });
+  assert.deepStrictEqual(
+    flat.map((c) => [at(c.start), c.minutes]),
+    [
+      [0, 165],
+      [13, 15]
+    ]
+  );
 });
 
-test('filterCycles: cycle 1 always runs, only cycle 2 has a price limit (#38)', () => {
-  const settings = {
-    filter_cycles: '2',
-    filter1_from: '00:00',
-    filter1_to: '06:00',
-    filter1_minutes: 120,
-    filter1_price_limit: 0.15,
-    filter2_from: '12:00',
-    filter2_to: '18:00',
-    filter2_minutes: 60,
-    filter2_price_limit: 0.15
-  };
-  const [first, second] = water.filterCycles(settings);
-  // An old cycle 1 limit left in the settings is ignored.
-  assert.deepStrictEqual(first, { from: '00:00', to: '06:00', minutes: 120, priceLimit: null });
-  assert.deepStrictEqual(second, { from: '12:00', to: '18:00', minutes: 60, priceLimit: 0.15 });
-  assert.strictEqual(water.filterCycles({ ...settings, filter2_price_limit: 0 })[1].priceLimit, null);
-  assert.strictEqual(water.filterCycles({ ...settings, filter_cycles: '1' }).length, 1);
-  assert.deepStrictEqual(water.filterCycles({ ...settings, filter_cycles: '0' }), []);
-  // Over the limit all day: cycle 1 still runs at its cheapest time, cycle 2 doesn't.
-  const [night, day] = water.filterTimes({ quarters: quartersFrom('2026-11-14', () => 0.2), date: '2026-11-14', timeZone: TZ, cycles: water.filterCycles(settings) });
-  assert.strictEqual(night.runs, true);
-  assert.strictEqual(day.runs, false);
+test('filterTimes: a cheaper day gets more, at most as much as the night cycle (#54)', () => {
+  const quarters = quartersFrom('2026-11-14', (h) => (h === 13 || h === 14 ? 0.01 : 0.1));
+  const [night, day] = water.filterTimes({ quarters, date: '2026-11-14', timeZone: TZ, cycles: CYCLES, total: 180, dayMinimum: 15 });
+  const at = atHour('2026-11-14');
+  assert.deepStrictEqual([at(night.start), night.minutes], [0, 90]);
+  assert.deepStrictEqual([at(day.start), day.minutes, day.runs], [13, 90, true]);
 });
 
-test('filterTimes: over its price limit a cycle is planned but does not run; uncovered windows wait', () => {
+test('filterTimes: over its price limit the day cycle does not run and the night cycle takes the whole total', () => {
   const quarters = quartersFrom('2026-11-14', () => 0.2);
-  const [night, day] = water.filterTimes({ quarters, date: '2026-11-14', timeZone: TZ, cycles: CYCLES });
-  assert.strictEqual(night.runs, true);
-  assert.strictEqual(day.runs, false);
+  const [night, day] = water.filterTimes({ quarters, date: '2026-11-14', timeZone: TZ, cycles: CYCLES, total: 180, dayMinimum: 15 });
+  assert.deepStrictEqual([night.minutes, night.runs], [180, true]);
+  assert.deepStrictEqual([day.minutes, day.runs], [0, false]);
   assert.ok(day.start > 0);
+  assert.ok(Math.abs(day.price - 0.2) < 1e-9);
+  // The limit is checked at the least length: one cheap quarter is enough to run.
+  const cheapQuarter = quartersFrom('2026-11-14', (h, q) => (h === 15 && q === 2 ? 0.1 : 0.2));
+  const [, ran] = water.filterTimes({ quarters: cheapQuarter, date: '2026-11-14', timeZone: TZ, cycles: CYCLES, total: 180, dayMinimum: 15 });
+  assert.deepStrictEqual([ran.minutes, ran.runs], [15, true]);
   // The next day's afternoon prices not known yet (null), or past the known quarters: not planned.
   const partial = quarters.map((q, i) => (i >= 96 + 13 * 4 ? { ...q, price: null } : q));
   assert.strictEqual(water.filterTimes({ quarters: partial, date: '2026-11-15', timeZone: TZ, cycles: CYCLES }), null);
   assert.strictEqual(water.filterTimes({ quarters, date: '2026-11-16', timeZone: TZ, cycles: CYCLES }), null);
+});
+
+test('filterTimes: one cycle gets the whole total', () => {
+  const quarters = quartersFrom('2026-11-14', (h) => (h >= 2 && h < 5 ? 0.01 : 0.1));
+  const list = water.filterTimes({ quarters, date: '2026-11-14', timeZone: TZ, cycles: [CYCLES[0]], total: 180, dayMinimum: 15 });
+  assert.strictEqual(list.length, 1);
+  assert.deepStrictEqual([atHour('2026-11-14')(list[0].start), list[0].minutes, list[0].runs], [2, 180, true]);
+});
+
+test('filterCycles and filterMinutes: cycle 1 always runs, only cycle 2 has a price limit (#38); the daily total (#54)', () => {
+  const settings = {
+    filter_cycles: '2',
+    filter_minutes: 240,
+    filter2_min_minutes: 30,
+    filter1_from: '00:00',
+    filter1_to: '06:00',
+    filter1_price_limit: 0.15,
+    filter2_from: '12:00',
+    filter2_to: '18:00',
+    filter2_price_limit: 0.5
+  };
+  // Cycle 2's limit is the home's Expensive above; old own limits left in the settings are ignored.
+  const [first, second] = water.filterCycles(settings, 0.15);
+  assert.deepStrictEqual(first, { from: '00:00', to: '06:00', priceLimit: null });
+  assert.deepStrictEqual(second, { from: '12:00', to: '18:00', priceLimit: 0.15 });
+  assert.strictEqual(water.filterCycles(settings)[1].priceLimit, null);
+  assert.strictEqual(water.filterCycles(settings, 0)[1].priceLimit, null);
+  assert.strictEqual(water.filterCycles({ ...settings, filter_cycles: '1' }).length, 1);
+  assert.deepStrictEqual(water.filterCycles({ ...settings, filter_cycles: '0' }), []);
+  assert.deepStrictEqual(water.filterMinutes(settings), { total: 240, dayMinimum: 30 });
+  assert.deepStrictEqual(water.filterMinutes({}), { total: 180, dayMinimum: 15 });
+  // Over the limit all day: cycle 1 still runs at its cheapest time, cycle 2 doesn't.
+  const [night, day] = water.filterTimes({ quarters: quartersFrom('2026-11-14', () => 0.2), date: '2026-11-14', timeZone: TZ, cycles: water.filterCycles(settings, 0.15), ...water.filterMinutes(settings) });
+  assert.deepStrictEqual([night.minutes, night.runs], [240, true]);
+  assert.strictEqual(day.runs, false);
+});
+
+test('filterFits: windows within a day, the total in the night window, the day cycle at most half', () => {
+  const fits = (cycles, total = 180, dayMinimum = 15) => water.filterFits(cycles, { total, dayMinimum });
+  assert.strictEqual(fits(CYCLES), null);
+  assert.strictEqual(fits([CYCLES[0]], 360), null);
+  assert.strictEqual(fits([CYCLES[0]], 375), 'total');
+  assert.strictEqual(fits([{ from: '06:00', to: '00:00' }, CYCLES[1]]), 'window1');
+  assert.strictEqual(fits([CYCLES[0], { from: '13:00', to: 'x' }]), 'window2');
+  assert.strictEqual(fits(CYCLES, 180, 105), 'day');
+  assert.strictEqual(fits(CYCLES, 180, 90), null);
+  assert.strictEqual(fits([CYCLES[0], { from: '13:00', to: '13:15' }], 180, 30), 'day');
+  // Whole quarters, as planned: 350 min rounds up to 360, which 00:00–05:50 (23 whole quarters) doesn't hold.
+  assert.strictEqual(fits([{ from: '00:00', to: '05:50' }], 345), null);
+  assert.strictEqual(fits([{ from: '00:00', to: '05:50' }], 350), 'total');
+  assert.strictEqual(fits([{ from: '00:10', to: '00:20' }]), 'window1');
 });
 
 test('filterTimes: local windows on a DST day', () => {
@@ -928,14 +975,17 @@ test('filterTimes: local windows on a DST day', () => {
   assert.strictEqual(water.filterWindow(TZ, '2026-10-25', CYCLES[0]).to - start, 7 * H);
   // Cheapest 5–7 hours after midnight (local 04:00–06:00 after the change): still inside the window.
   const quarters = Array.from({ length: 100 }, (_, i) => ({ start: start + i * Q, price: i >= 20 && i < 28 ? 0.01 : 0.1 }));
-  const [night] = water.filterTimes({ quarters, date: '2026-10-25', timeZone: TZ, cycles: [CYCLES[0]] });
+  const [night] = water.filterTimes({ quarters, date: '2026-10-25', timeZone: TZ, cycles: [CYCLES[0]], total: 120 });
   assert.strictEqual(night.start, start + 5 * H);
   assert.strictEqual(night.end - night.start, 2 * H);
 });
 
 test('inFilterWindow: inside a cycle window today, not before or after it, none without cycles', () => {
   const day = midnight(TZ, '2026-11-13');
-  const cycles = [{ from: '00:00', to: '06:00' }, { from: '13:00', to: '16:30' }];
+  const cycles = [
+    { from: '00:00', to: '06:00' },
+    { from: '13:00', to: '16:30' }
+  ];
   const at = (hours) => water.inFilterWindow({ now: day + hours * H, timeZone: TZ, cycles });
   assert.strictEqual(at(2), true);
   assert.strictEqual(at(6), false);

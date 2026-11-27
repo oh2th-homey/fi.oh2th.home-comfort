@@ -3,7 +3,7 @@
     "en": "Filter cycles planned"
   },
   "hint": {
-    "en": "Set the tub's own filter cycles here: the start times for the next day, once its prices are known. Cycle 1 always runs; disable cycle 2 when it doesn't run."
+    "en": "Set the tub's own filter cycles here: the start times and lengths for the next day, once its prices are known. Cycle 1 always runs; disable cycle 2 when it doesn't run."
   },
   "args": [
     {
@@ -22,6 +22,14 @@
       "example": "02:00"
     },
     {
+      "name": "cycle1_intervals",
+      "type": "number",
+      "title": {
+        "en": "Cycle 1 length (× 15 min)"
+      },
+      "example": 11
+    },
+    {
       "name": "cycle1_runs",
       "type": "boolean",
       "title": {
@@ -38,6 +46,14 @@
       "example": "14:00"
     },
     {
+      "name": "cycle2_intervals",
+      "type": "number",
+      "title": {
+        "en": "Cycle 2 length (× 15 min)"
+      },
+      "example": 1
+    },
+    {
       "name": "cycle2_runs",
       "type": "boolean",
       "title": {
@@ -52,7 +68,7 @@
         "en": "Summary"
       },
       "example": {
-        "en": "Sun: 02:00 - 04:00, 14:00 - 15:00"
+        "en": "Sun: 02:00 - 04:45, 14:00 - 14:15"
       }
     }
   ]

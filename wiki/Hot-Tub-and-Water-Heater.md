@@ -243,27 +243,33 @@ minutes later.
 
 Many hot tubs run one or two filter cycles a day from their own schedule, and heat during them.
 The Hot Tub can plan these cycles in the cheapest hours: choose **1 filter cycle** or **2 filter
-cycles** when you add it (or in **Repair**), then set each cycle in the device settings:
+cycles** when you add it (or in **Repair**), then set in the device settings:
 
-- **Window from** and **to**: the cycle runs somewhere in between, within one day, for example
-  00:00–06:00 for a night cycle and 12:00–18:00 for a day cycle.
-- **Length**: the same length as on the tub's own filter cycle card.
-- **Price limit** (cycle 2 only): on a day when the cycle's cheapest time costs more per kWh on
-  average, it doesn't run. 0 = always runs. Cycle 1 always runs, in the cheapest time of its window:
-  a tub needs one filter cycle a day, and many can't turn their first cycle off.
+- **Filtering a day**: the total of both cycles, for example 180 min. Lengths round up to whole
+  15 minutes (the tub's filter cycles are set in 15-minute intervals).
+- **Window from** and **to** for each cycle: the cycle runs somewhere in between, within one day,
+  for example 00:00–06:00 for a night cycle and 12:00–18:00 for a day cycle, about 12 hours apart.
+- **Cycle 2 at least**: the day cycle's shortest length, for example 15 min. It gets more only
+  when its hours are cheaper than the night's, and never more than cycle 1.
+Cycle 2 is skipped on a day when its cheapest time at its least length costs more than **Expensive
+above** on the Home Controller (on average per kWh), as a ready time is; cycle 1 then gets the whole
+total. Without Expensive above it always runs. Cycle 1 always runs: a tub needs one filter cycle a
+day, and many can't turn their first cycle off.
 
-Once the next day's prices are known and the current day's cycles are over, the device picks
-the cheapest time in each window and runs **Filter cycles planned**. Tokens: **Cycle 1 start**
-and **Cycle 2 start** (HH:mm), **Cycle 2 runs** (yes/no), **Cycle 1 runs** (always yes, kept for
-older flows), and a **Summary**
-such as `Sun: 02:00 - 04:00, 14:00 - 15:00`. The tub repeats its schedule daily, so the new times are
-sent only after the day's last cycle is over; until the prices come, the tub keeps the times it
-has. **Planned** in the settings shows the last plan.
+Once the next day's prices are known and the current day's cycles are over, the device splits
+Filtering a day over the cycles for the lowest cost and runs **Filter cycles planned**. Tokens:
+**Cycle 1 start** and **Cycle 2 start** (HH:mm), **Cycle 1 length** and **Cycle 2 length** (the
+number of 15-minute intervals, 0 when cycle 2 doesn't run), **Cycle 2 runs** (yes/no), **Cycle 1
+runs** (always yes, kept for older flows), and a **Summary** such as `Sun: 02:00 - 04:45, 14:00 - 14:15`.
+The tub repeats its schedule daily, so the new times are sent only after the day's last cycle is
+over; until the prices come, the tub keeps the times it has. **Planned** in the settings shows the
+last plan.
 
-A typical flow: **Filter cycles planned** → set the tub's filter cycle 1 to **Cycle 1 start**;
-then **Cycle 2 runs** is yes? → turn cycle 2 on and set it to **Cycle 2 start**, else turn cycle 2
-off (with the tub app's own on/off for the cycle; on some tubs that isn't the same as a length of 0).
-Add a notification with the **Summary** if you like.
+A typical flow (Advanced Flow, with the Balboa app's **Set filter cycle** card that takes the
+length as a number of intervals): **Filter cycles planned** → set filter 1 to **Cycle 1 length**
+starting at **Cycle 1 start**; then **Cycle 2 runs** is yes? → set filter 2 to **Cycle 2 length**
+starting at **Cycle 2 start**, else turn cycle 2 off (with the tub app's own on/off for the cycle;
+on some tubs that isn't the same as a length of 0). Add a notification with the **Summary** if you like.
 
 The heating plan counts the heat the tub adds in its filter cycles: during each planned cycle
 (and the same times on the following days, as the tub repeats them) the water warms up to

@@ -1,12 +1,12 @@
 'use strict';
 
-const { localTime, isTime, strToMins, addDays } = require('oh2th-homey-helpers');
+const { localTime, isTime, addDays } = require('oh2th-homey-helpers');
 const waterDevice = require('../water-device');
 const water = require('../../lib/water');
 
 // An outdoor spa without any outdoor temperature plans as if it were freezing: safe, not cheap.
 const UNKNOWN_OUTDOOR = 0;
-const FILTER_KEYS = ['filter_cycles', 'filter1_from', 'filter1_to', 'filter1_minutes', 'filter2_from', 'filter2_to', 'filter2_minutes', 'filter2_price_limit'];
+const FILTER_KEYS = ['filter_cycles', 'filter_minutes', 'filter2_min_minutes', 'filter1_from', 'filter1_to', 'filter2_from', 'filter2_to'];
 
 module.exports = class spaDevice extends waterDevice {
   /**
@@ -41,11 +41,16 @@ module.exports = class spaDevice extends waterDevice {
   }
 
   async onSettings({ oldSettings, newSettings, changedKeys }) {
-    for (const [n, cycle] of this.filterCycles(newSettings).entries()) {
-      const ok = isTime(cycle.from) && isTime(cycle.to) && strToMins(cycle.to) - strToMins(cycle.from) >= cycle.minutes;
-      if (!ok) throw new Error(this.homey.__('water.error.filter_window', { n: n + 1 }));
-    }
+    const misfit = water.filterFits(this.filterCycles(newSettings), water.filterMinutes(newSettings));
+    if (misfit === 'window1' || misfit === 'window2') throw new Error(this.homey.__('water.error.filter_window', { n: misfit.slice(-1) }));
+    if (misfit) throw new Error(this.homey.__(`water.error.filter_${misfit}`));
     await super.onSettings({ oldSettings, newSettings, changedKeys });
+    // Lengths round up to whole 15 minutes, as planned: shown so in the settings (written once these are saved).
+    const rounded = {};
+    for (const key of ['filter_minutes', 'filter2_min_minutes']) {
+      if (changedKeys.includes(key) && newSettings[key] % 15 !== 0) rounded[key] = Math.ceil(newSettings[key] / 15) * 15;
+    }
+    if (Object.keys(rounded).length > 0) this.setTimer('filterRound', () => this.setSettings(rounded).catch(this.error), 1000);
     // Changed cycles: plan again (the next day, once the current ones are over).
     if (changedKeys.some((key) => FILTER_KEYS.includes(key))) {
       await this.setStoreValue('filterPlan', null).catch(this.error);
@@ -65,16 +70,19 @@ module.exports = class spaDevice extends waterDevice {
   }
 
   /**
-   * @description The filter cycles in use from the settings: [{ from, to, minutes, priceLimit }]. Cycle 1 always runs
-   * (a tub needs one filter cycle a day); only cycle 2 has a price limit.
+   * @description The filter cycles in use from the settings: [{ from, to, priceLimit }]. Cycle 1 always runs (a tub
+   * needs one filter cycle a day); cycle 2 is skipped over the home's Expensive above (Home Controller), like a ready
+   * time. Their lengths come from Filtering a day.
    */
   filterCycles(settings = this.getSettings()) {
-    return water.filterCycles(settings);
+    const controller = this.homey.app.findController();
+    return water.filterCycles(settings, controller ? controller.priceCeiling() : null);
   }
 
   /**
-   * @description Filter cycles (issue #24): once the next day can be planned and its prices are known, the cheapest
-   * times in the windows; shown in the settings and given to the user's flow by the Filter cycles planned trigger.
+   * @description Filter cycles (issues #24, #54): once the next day can be planned and its prices are known, Filtering
+   * a day split over the cycles at the cheapest times in their windows; shown in the settings and given to the user's
+   * flow by the Filter cycles planned trigger.
    */
   async planFilters(now = Date.now()) {
     const cycles = this.filterCycles();
@@ -85,7 +93,7 @@ module.exports = class spaDevice extends waterDevice {
     const stored = this.getStoreValue('filterPlan');
     const date = water.filterDay({ now, timeZone, cycles, plannedDate: stored && stored.date });
     if (!date) return;
-    const times = water.filterTimes({ quarters: controller.priceQuarters(now), date, timeZone, cycles });
+    const times = water.filterTimes({ quarters: controller.priceQuarters(now), date, timeZone, cycles, ...water.filterMinutes(this.getSettings()) });
     // The day's prices aren't known yet: tried again at the next check.
     if (!times) return;
     await this.setStoreValue('filterPlan', { date, cycles: times }).catch(this.error);
@@ -96,8 +104,10 @@ module.exports = class spaDevice extends waterDevice {
     const [first, second] = times;
     await this.triggerFlow('filter_cycles_planned', {
       cycle1_start: hhmm(first.start),
+      cycle1_intervals: first.minutes / 15,
       cycle1_runs: first.runs,
       cycle2_start: second ? hhmm(second.start) : '',
+      cycle2_intervals: second ? second.minutes / 15 : 0,
       cycle2_runs: second ? second.runs : false,
       summary
     });
