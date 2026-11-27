@@ -97,5 +97,8 @@
   },
   "2.10.0": {
     "en": "NEW: Hot Tub stores heat on cheap nights, pre-heats above the ready temperature when it pays, splits Filtering a day over two cycles, and has a Rest temperature setting and token."
+  },
+  "2.11.0": {
+    "en": "NEW: Hot Tub has a Rest temperature on the device, below the target temperature, for the flows that put the tub to rest."
   }
 }
