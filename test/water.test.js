@@ -257,10 +257,10 @@ test('decide: without keep (null) the water is left to the heater between uses; 
   assert.strictEqual(skipped.reason.code, 'skipped');
 });
 
-test('decide: without keep and without a ready time ahead, never heats, also not to spare a filter cycle later', () => {
+test('decide: without keep and without a ready time ahead, no storing for a small price difference or a negative price', () => {
   const now = Date.UTC(2026, 10, 15, 5, 50);
   const filters = [{ start: now + 5.7 * H, end: now + 6.7 * H }, { start: now + 20 * H, end: now + 22 * H }];
-  for (const [label, price] of [['rising', (i) => 0.004 + i * 0.0003], ['negative', () => -0.001]]) {
+  for (const [label, price] of [['gently rising', (i) => 0.1 + i * 0.0003], ['negative', () => -0.001]]) {
     const quarters = Array.from({ length: 64 }, (_, i) => ({ start: now + i * Q, price: price(i) }));
     for (const heatingNow of [true, false]) {
       const result = water.decide({ ...base, keep: null, now, temperature: 36.9, outdoor: 3, quarters, useList: [], heatingNow, filters, filterTarget: 36.4 });
@@ -268,6 +268,51 @@ test('decide: without keep and without a ready time ahead, never heats, also not
       assert.strictEqual(result.reason.code, 'idle_no_keep');
     }
   }
+});
+
+test('decide: between ready times a tub stores heat on a cheap night for the filter cycles of a dear one', () => {
+  // From 00:00, the water at the filter target; filter cycles 02:00-05:00 tonight and tomorrow night.
+  const day = midnight(TZ, '2026-11-19');
+  const filters = [0, 1].map((d) => ({ start: day + (d * 24 + 2) * H, end: day + (d * 24 + 5) * H }));
+  const quarters = (now, tonight, later = 0.2) => Array.from({ length: 192 }, (_, i) => {
+    const start = now + i * Q;
+    return { start, price: start < day + 6 * H ? tonight : later };
+  });
+  const tub = { ...base, keep: null, ready: 37, max: 40, temperature: 34, outdoor: 5, useList: [], filters, filterTarget: 34 };
+  // 00:00: storing planned tonight, after tonight's filter cycle has heated what it heats anyway.
+  const planned = water.decide({ ...tub, now: day, quarters: quarters(day, 0.005) });
+  assert.strictEqual(planned.demand, false);
+  assert.ok(planned.nextStart > day && planned.nextStart < day + 6 * H, String(planned.nextStart));
+  // At that time: stores heat, silently, shown as pre-heating, never above the ready temperature.
+  const now = planned.nextStart;
+  const stored = water.decide({ ...tub, now, quarters: quarters(now, 0.005) });
+  assert.strictEqual(stored.demand, true, JSON.stringify(stored.reason));
+  assert.strictEqual(stored.reason.code, 'storing');
+  assert.strictEqual(water.state(stored, now), 'preheating');
+  assert.strictEqual(water.heatingNews(now, stored, {}), null);
+  assert.ok(stored.plan.temps.every((t) => t <= 37), stored.plan.temps.join(','));
+  assert.ok(stored.until > now && stored.until <= day + 6 * H, String(stored.until));
+  // Tomorrow's prices not known yet: nothing to gain within the known ones.
+  const unknown = quarters(now, 0.005).map((q) => (q.start >= day + 24 * H ? { ...q, price: null } : q));
+  assert.strictEqual(water.decide({ ...tub, now, quarters: unknown }).demand, false);
+  // The same price every night, no learned filter target, tonight over the ceiling, or a Water Heater: no storing.
+  assert.strictEqual(water.decide({ ...tub, now, quarters: quarters(now, 0.2) }).demand, false);
+  assert.strictEqual(water.decide({ ...tub, now, quarters: quarters(now, 0.005), filterTarget: null }).demand, false);
+  assert.strictEqual(water.decide({ ...tub, now, quarters: quarters(now, 0.005), ceiling: 0.004 }).demand, false);
+  assert.strictEqual(water.decide({ ...tub, now, quarters: quarters(now, 0.005), hold: false }).demand, false);
+});
+
+test('optimise: cooling smaller than the grid step still counts', () => {
+  // A well insulated tub: about 0.03 °C a quarter, under half the 0.1 °C grid. Heat now at 0.01 or in 12 h at 0.2:
+  // heated now it cools a little, which costs far less than the dear hours.
+  const m = water.model({ heatRate: 2, loss: 0.0035, heatHours: 10, idleHours: 50 });
+  const quarters = Array.from({ length: 64 }, (_, i) => ({ start: i * Q, price: i < 8 ? 0.01 : 0.2 }));
+  const plan = water.optimise({ temperature: 35, outdoor: 0, m, quarters, useList: [{ start: 60 * Q, end: 64 * Q }], keep: null, ready: 37, max: 40, powerW: 3000, heatingNow: false });
+  assert.ok(plan.heat.slice(0, 8).some((h) => h), plan.heat.join(','));
+  assert.ok(plan.temps[60] >= 37, String(plan.temps[60]));
+  // The temperatures it expects fall while waiting, as the model says.
+  const last = plan.heat.lastIndexOf(true);
+  assert.ok(plan.temps[last + 40] < plan.temps[last + 1], `${plan.temps[last + 1]} ${plan.temps[last + 40]}`);
 });
 
 test('applyManual: without keep, off stops heating at any temperature', () => {
@@ -327,17 +372,18 @@ test('heatingNews: planned once up to a day ahead, started once when heating for
   assert.strictEqual(water.heatingNews(now, waiting, { started: use.start }), null);
 });
 
-test('decide: a tub pre-heats only on the use day, once its main heating is allowed', () => {
-  // Thursday 03:00 (Helsinki), cheap night, bath Friday 18:00; the water needs about 1.5 h of heating.
+test('decide: a tub pre-heats on a cheaper night before the bath day, once its main heating prices are known', () => {
+  // Thursday 03:00 (Helsinki), bath Friday 18:00; the water needs about 1.5 h of heating.
   const day = (date, h) => midnight(TZ, date) + h * H;
   const now = day('2026-11-19', 3);
   const use = { start: day('2026-11-20', 18), end: day('2026-11-20', 19.5) };
-  // Cheap 00–06, 0.10 otherwise; Friday's prices unknown (null) unless known.
-  const prices = (known) => Array.from({ length: 48 * 4 }, (_, i) => {
+  // Nights 00-06 at thursday / friday, 0.10 otherwise; Friday's prices unknown (null) unless known.
+  const prices = (known, thursday = 0.005, friday = 0.1) => Array.from({ length: 48 * 4 }, (_, i) => {
     const start = now + i * Q;
     if (start >= midnight(TZ, '2026-11-20') && !known) return { start, price: null };
     const h = ((start - midnight(TZ, '2026-11-19')) / H) % 24;
-    return { start, price: h < 6 ? 0.01 : 0.1 };
+    if (h >= 6 && start < midnight(TZ, '2026-11-21')) return { start, price: 0.1 };
+    return { start, price: start < midnight(TZ, '2026-11-20') ? thursday : friday };
   });
   const opts = {
     now,
@@ -358,21 +404,17 @@ test('decide: a tub pre-heats only on the use day, once its main heating is allo
   // Friday's prices not known yet: nothing heats for Friday tonight.
   const unknown = water.decide({ ...opts, quarters: prices(false) });
   assert.strictEqual(unknown.demand, false, JSON.stringify(unknown.reason));
-  // Known and cheap at night, but Thursday is not the bath day: still nothing.
-  const known = water.decide({ ...opts, quarters: prices(true) });
-  assert.strictEqual(known.demand, false, JSON.stringify(known.reason));
-  assert.ok(known.nextStart >= day('2026-11-20', 6), new Date(known.nextStart).toISOString());
-  // Nothing in the plan heats tonight, also with Friday's prices unknown (they count as the mean of the known ones).
   const plan = unknown.plan.heat.slice(0, 12 * 4);
   assert.ok(plan.every((h) => !h), plan.join(','));
-  // Friday 03:00: the bath day and its main heating allowed: pre-heats in the cheap night, silently.
-  const friday = day('2026-11-20', 3);
-  const fridayPrices = prices(true).map((q) => ({ ...q, start: q.start + 24 * H })).filter((q) => q.start >= friday);
-  const pre = water.decide({ ...opts, now: friday, quarters: fridayPrices });
+  // Known, and Thursday night much cheaper than Friday's: pre-heats tonight, silently.
+  const pre = water.decide({ ...opts, quarters: prices(true) });
   assert.strictEqual(pre.demand, true, JSON.stringify(pre.reason));
-  assert.strictEqual(water.state(pre), 'preheating');
-  assert.strictEqual(water.heatingNews(friday, pre, {}), null);
-  assert.ok(pre.mainStart === null || pre.mainStart > friday, String(pre.mainStart));
+  assert.strictEqual(water.state(pre, now), 'preheating');
+  assert.strictEqual(water.heatingNews(now, pre, {}), null);
+  // Both nights as cheap: heated on Friday night, nearer the bath (less cooling).
+  const same = water.decide({ ...opts, quarters: prices(true, 0.005, 0.005) });
+  assert.strictEqual(same.demand, false, JSON.stringify(same.reason));
+  assert.ok(same.nextStart >= midnight(TZ, '2026-11-20'), new Date(same.nextStart).toISOString());
 });
 
 test('readyNews: once per ready time, when the state first becomes ready', () => {

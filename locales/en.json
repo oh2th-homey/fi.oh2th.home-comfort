@@ -248,6 +248,7 @@
       "skipped_heat_no_keep": "__ready__ skipped for a cheaper one",
       "heating": "Cheap hours for __ready__",
       "heating_keep": "Cheap hour for keep __keep__",
+      "storing": "Storing heat in cheap hours",
       "keep_heat": "Holds keep __keep__",
       "waiting": "Starts __start__ for __ready__",
       "waiting_warm": "Warm enough for __ready__",
