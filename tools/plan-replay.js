@@ -4,7 +4,7 @@
  * Replay the block planner (lib/plan.js, issue #4) on recorded days and compare it with the current price rules.
  *
  *   node tools/plan-replay.js <dir with YYYY-MM-DD.json from tools/history.js --json> [--from YYYY-MM-DD] [--to YYYY-MM-DD]
- *     [--window 3] [--dead-band 0.5] [--merge-gap 3] [--max-lower 3] [--spike-delta 0.01] [--n 0.5] [--coast 2] [--tz Europe/Helsinki] [--days]
+ *     [--window 3] [--dead-band 0.5] [--merge-gap 3] [--max-lower 4] [--spike-delta 0.02] [--n 0.5] [--coast 2] [--tz Europe/Helsinki] [--days]
  *
  * Plans as the app would: one plan at the first recorded quarter, then a new one each day when tomorrow's prices
  * arrive (14:00 local), keeping the running block. Without a thermal model the energy is only modelled: each zone's
@@ -16,13 +16,13 @@
 const fs = require('fs');
 const path = require('path');
 const { rateIsHighest } = require('../lib/prices');
-const { plan, keepRunning } = require('../lib/plan');
+const { plan, keepRunning, SPIKE_MIN_DELTA } = require('../lib/plan');
 
 const Q = 15 * 60000;
 const PLAN_HOUR = 14;
 
 function args(argv) {
-  const opts = { dir: null, window: 3, deadBand: 0.5, n: 0.5, coast: 2, tz: 'Europe/Helsinki', days: false };
+  const opts = { spikeDelta: SPIKE_MIN_DELTA, dir: null, window: 3, deadBand: 0.5, n: 0.5, coast: 2, tz: 'Europe/Helsinki', days: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--from') opts.from = argv[++i];
