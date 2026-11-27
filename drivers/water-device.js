@@ -1017,7 +1017,9 @@ module.exports = class waterDevice extends mainDevice {
       await this.showTiming(now, result, keeping ? this.keepTemperature() : ready);
       await this.setValue(STATE, water.state(result, now));
       await this.setValue('text_reason', reason);
-      await this.setDemand(result.demand, reason);
+      // A tub heats to what the plan heats to in cheap hours (also above ready); a water heater to its own thermostat.
+      const heatTo = this.heatsToFull() ? ready : water.heatTarget(result, ready, settings.max_temperature);
+      await this.setDemand(result.demand, reason, heatTo);
       await this.announceHeating(now, result);
       await this.announceHeld(result, controller);
       await this.setValue(READY, READY_CODES.includes(result.reason.code));
@@ -1080,8 +1082,9 @@ module.exports = class waterDevice extends mainDevice {
   /**
    * @description Show the heating demand on on/off and fire Heating demand started/stopped when it changes. Compared with
    * the demand last announced, not with on/off: Homey has already set on/off when it was turned by hand.
+   * @param {number} [target] The Target temperature token: what to heat to (default the ready temperature)
    */
-  async setDemand(value, reason) {
+  async setDemand(value, reason, target = this.readyTemperature()) {
     const demand = value === true;
     await this.setValue(DEMAND, demand);
     if (demand === this.demanded()) return;
@@ -1089,7 +1092,7 @@ module.exports = class waterDevice extends mainDevice {
     // Mode Off leaves the heater to its own controls.
     if (this.mode() !== 'off') await this.writeHeaterSwitch(demand);
     if (this.initializing) return;
-    const tokens = { target_temperature: Number(this.readyTemperature()) || 0, reason };
+    const tokens = { target_temperature: Number(target) || 0, reason };
     await this.triggerFlow(demand ? 'heating_demand_started' : 'heating_demand_stopped', tokens);
   }
 

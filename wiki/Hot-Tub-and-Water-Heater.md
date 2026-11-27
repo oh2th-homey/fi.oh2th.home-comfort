@@ -202,10 +202,11 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    just in time instead of ahead. A Hot Tub pre-heats (heats before its latest start) on any day,
    once the main heating for it is allowed: its prices are known and not over **Expensive above**.
    Heat made on a cheap night loses only a few per cent a day, so a much cheaper night before the
-   bath day is used. Pre-heating is silent: **Heating started for a ready time** runs when the main
-   heating starts.
+   bath day is used, and on the bath day so are cheap hours during the day. Pre-heating may go
+   above the target temperature, up to Maximum, when the price makes it worth it. Pre-heating is
+   silent: **Heating started for a ready time** runs when the main heating starts.
 4. **Storing heat** (Hot Tub): between ready times, and while the prices of the next main heating
-   aren't known yet, it may heat on a cheap night up to the target temperature, so that its filter
+   aren't known yet, it may heat on a cheap night, up to Maximum, so that its filter
    cycles need less heating at dearer prices later. Only on prices already known, only when it
    cuts the filter cycles' heating cost by at least a fifth, never over **Expensive above**, and
    only once the temperature its filter cycles heat to has been learned. Silent, like pre-heating.
@@ -289,7 +290,9 @@ so on a day with a filter cycle before the ready time, heating starts later or n
 ## Flows
 
 - Triggers **Heating demand started** and **Heating demand stopped**, with the **Target
-  temperature** and the **Reason** as tokens.
+  temperature** and the **Reason** as tokens. On a Hot Tub's **Heating demand started**, the
+  **Target temperature** is what to heat to now: the target temperature, or higher (up to
+  Maximum) while pre-heating or storing heat in cheap hours.
 - Trigger **Filter cycles planned** (Hot Tub), see [Filter cycles](#filter-cycles-hot-tub).
 - Triggers **Heating planned** (once per ready time, when the start of heating for it is known, at most a
   day ahead; the plan may still change with prices; a Hot Tub tells the start of its main heating, after any
@@ -319,7 +322,8 @@ so on a day with a filter cycle before the ready time, heating starts later or n
 A typical pair of flows for a hot tub:
 
 - **Heating demand started** → set the tub's heater mode to Ready, then set its target
-  temperature to the **Target temperature** token.
+  temperature to the **Target temperature** token (higher than the ready temperature while
+  pre-heating in cheap hours).
 - **Heating demand stopped** → set the tub's heater mode to Rest, and its target temperature to
   what you want between ready times, for example 30 °C. Its filter cycles then hold that, instead
   of trying to reach the ready temperature on days without a ready time.
