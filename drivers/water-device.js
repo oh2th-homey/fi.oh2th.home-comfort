@@ -379,6 +379,8 @@ module.exports = class waterDevice extends mainDevice {
    * @description Prices or the surroundings on the controller changed.
    */
   async onSharedStateChanged() {
+    // Without an own sensor the surroundings come from the controller (issue #53).
+    await this.setValue(SURROUNDINGS, this.surroundingsTemperature()).catch(this.error);
     // New prices: the night block can be planned now (before the plan, which heats by it).
     this.setTimer('plan', async () => {
       await this.planBlock();
