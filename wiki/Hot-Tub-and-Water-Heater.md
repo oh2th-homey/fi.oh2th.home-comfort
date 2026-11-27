@@ -206,7 +206,7 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    above the target temperature, up to Maximum, when the price makes it worth it. Pre-heating is
    silent: **Heating started for a ready time** runs when the main heating starts.
 4. **Storing heat** (Hot Tub): between ready times, and while the prices of the next main heating
-   aren't known yet, it may heat on a cheap night, up to Maximum, so that its filter
+   aren't known yet, it may heat on a cheap night, at most to the target temperature, so that its filter
    cycles need less heating at dearer prices later. Only on prices already known, only when it
    cuts the filter cycles' heating cost by at least a fifth, never over **Expensive above**, and
    only once the temperature its filter cycles heat to has been learned. Silent, like pre-heating.
@@ -291,8 +291,9 @@ so on a day with a filter cycle before the ready time, heating starts later or n
 
 - Triggers **Heating demand started** and **Heating demand stopped**, with the **Target
   temperature** and the **Reason** as tokens. On a Hot Tub's **Heating demand started**, the
-  **Target temperature** is what to heat to now: the target temperature, or higher (up to
-  Maximum) while pre-heating or storing heat in cheap hours.
+  **Target temperature** is what to heat to now: the target temperature, higher (up to Maximum)
+  while pre-heating for a ready time, or what it stores heat to between ready times (at most the
+  target temperature).
 - Trigger **Filter cycles planned** (Hot Tub), see [Filter cycles](#filter-cycles-hot-tub).
 - Triggers **Heating planned** (once per ready time, when the start of heating for it is known, at most a
   day ahead; the plan may still change with prices; a Hot Tub tells the start of its main heating, after any

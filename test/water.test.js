@@ -290,10 +290,11 @@ test('decide: between ready times a tub stores heat on a cheap night for the fil
   assert.strictEqual(stored.reason.code, 'storing');
   assert.strictEqual(water.state(stored, now), 'preheating');
   assert.strictEqual(water.heatingNews(now, stored, {}), null);
-  // Up to Maximum; the tub is told the highest the plan heats to in this run, at least the ready temperature.
-  assert.ok(stored.plan.temps.every((t) => t <= 40), stored.plan.temps.join(','));
+  // Between the filter cycles' temperature and the ready temperature: never above ready, and the tub is told the
+  // highest the plan heats to in this run.
+  assert.ok(stored.plan.temps.every((t) => t <= 37), stored.plan.temps.join(','));
   const heatTo = water.heatTarget(stored, 37, 40);
-  assert.ok(heatTo >= 37 && heatTo <= 40, String(heatTo));
+  assert.ok(heatTo > 34 && heatTo <= 37, String(heatTo));
   assert.ok(stored.until > now && stored.until <= day + 6 * H, String(stored.until));
   // Tomorrow's prices not known yet: nothing to gain within the known ones.
   const unknown = quarters(now, 0.005).map((q) => (q.start >= day + 24 * H ? { ...q, price: null } : q));
@@ -423,7 +424,9 @@ test('decide: a tub pre-heats on a cheaper night before the bath day, once its m
 test('heatTarget: the highest the plan heats to in this run for cheap hours, the ready temperature otherwise', () => {
   const plan = { heat: [true, true, true, false, true], temps: [36, 37.2, 38.4, 39.5, 39.3] };
   assert.strictEqual(water.heatTarget({ demand: true, reason: { code: 'heating' }, plan }, 37, 40), 39.5);
-  assert.strictEqual(water.heatTarget({ demand: true, reason: { code: 'storing' }, plan }, 37, 40), 39.5);
+  // Storing between ready times: at most the ready temperature, and only as high as the plan heats.
+  assert.strictEqual(water.heatTarget({ demand: true, reason: { code: 'storing' }, plan }, 37, 40), 37);
+  assert.strictEqual(water.heatTarget({ demand: true, reason: { code: 'storing' }, plan: { heat: [true, false], temps: [34, 35.4] } }, 37, 40), 35.4);
   assert.strictEqual(water.heatTarget({ demand: true, reason: { code: 'heating' }, plan }, 37, 39), 39);
   // Below ready in this run (more heating later): at least ready.
   assert.strictEqual(water.heatTarget({ demand: true, reason: { code: 'heating' }, plan: { heat: [true, false], temps: [33, 34] } }, 37, 40), 37);
