@@ -2474,6 +2474,7 @@
         "measure_temperature",
         "measure_temperature.ambient",
         "target_temperature",
+        "target_temperature.rest",
         "heating_ready",
         "enum_water_state",
         "text_expected_start",
@@ -2495,6 +2496,16 @@
         },
         "target_temperature": {
           "min": 20,
+          "max": 40,
+          "step": 0.5,
+          "decimals": 1
+        },
+        "target_temperature.rest": {
+          "title": {
+            "en": "Rest temperature"
+          },
+          "setable": false,
+          "min": 10,
           "max": 40,
           "step": 0.5,
           "decimals": 1
