@@ -39,7 +39,6 @@
       "title": {
         "en": "Rest temperature"
       },
-      "setable": false,
       "min": 10,
       "max": 40,
       "step": 0.5,

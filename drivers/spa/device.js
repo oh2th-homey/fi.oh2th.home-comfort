@@ -6,8 +6,9 @@ const water = require('../../lib/water');
 
 // An outdoor spa without any outdoor temperature plans as if it were freezing: safe, not cheap.
 const UNKNOWN_OUTDOOR = 0;
-// The Rest temperature setting shown on the device, so a flow can read it on any path.
+// The Rest temperature, set on the device; a flow can read it on any path.
 const REST = 'target_temperature.rest';
+const REST_DEFAULT = 32;
 const FILTER_KEYS = ['filter_cycles', 'filter_minutes', 'filter2_min_minutes', 'filter1_from', 'filter1_to', 'filter2_from', 'filter2_to'];
 
 module.exports = class spaDevice extends waterDevice {
@@ -43,21 +44,51 @@ module.exports = class spaDevice extends waterDevice {
   }
 
   /**
-   * @description The Rest temperature as a read-only capability (issue #55): its options again for devices that got it
-   * on an update (all of them together), and its value from the setting.
+   * @description The Rest temperature (issue #55) is set on the device, like the Target temperature: its options again
+   * for devices that got it on an update (all of them together), and a start value when it has none.
    */
   async checkCapabilities() {
     const result = await super.checkCapabilities();
     if (this.hasCapability(REST)) {
       const options = (this.driver.manifest.capabilitiesOptions || {})[REST];
       if (options) await this.setCapabilityOptions(REST, options).catch(this.error);
-      await this.setValue(REST, this.restTemperature());
+      if (this.restTemperature() === null) await this.setValue(REST, this.startRest());
     }
     return result;
   }
 
+  /**
+   * @description A start value for the Rest temperature: the earlier Rest temperature setting, else REST_DEFAULT, kept
+   * below the Target temperature.
+   */
+  startRest() {
+    const earlier = this.getSetting('rest_temperature');
+    const rest = typeof earlier === 'number' && Number.isFinite(earlier) ? earlier : REST_DEFAULT;
+    const ready = this.getCapabilityValue('target_temperature');
+    return typeof ready === 'number' && rest >= ready ? ready - 1 : rest;
+  }
+
+  async setCapabilityListeners() {
+    await super.setCapabilityListeners();
+    if (this.hasCapability(REST)) this.registerCapabilityListener(REST, this.onCapability_REST.bind(this));
+  }
+
+  /**
+   * @description Rest temperature set: below the Target temperature and Maximum.
+   */
+  async onCapability_REST(value) {
+    this.log(`${this.getName()} - onCapability_REST - ${value}`);
+    const ready = this.getCapabilityValue('target_temperature');
+    const max = this.getSetting('max_temperature');
+    if (typeof value !== 'number' || !Number.isFinite(value) || !water.restFits({ rest: value, ready, max })) {
+      throw new Error(this.homey.__('water.error.rest_range', { ready, max }));
+    }
+    this.setTimer('plan', () => this.plan(), 1000);
+    return true;
+  }
+
   restTemperature() {
-    const rest = this.getSetting('rest_temperature');
+    const rest = this.hasCapability(REST) ? this.getCapabilityValue(REST) : null;
     return typeof rest === 'number' && Number.isFinite(rest) ? rest : null;
   }
 
@@ -69,16 +100,13 @@ module.exports = class spaDevice extends waterDevice {
   }
 
   async onSettings({ oldSettings, newSettings, changedKeys }) {
-    const rest = newSettings.rest_temperature;
-    const ready = this.getCapabilityValue('target_temperature');
-    if (!water.restFits({ rest, ready, max: newSettings.max_temperature })) {
-      throw new Error(this.homey.__('water.error.rest_range', { ready, max: newSettings.max_temperature }));
+    if (!water.restFits({ rest: this.restTemperature(), max: newSettings.max_temperature })) {
+      throw new Error(this.homey.__('water.error.max_rest', { rest: this.restTemperature() }));
     }
     const misfit = water.filterFits(this.filterCycles(newSettings), water.filterMinutes(newSettings));
     if (misfit === 'window1' || misfit === 'window2') throw new Error(this.homey.__('water.error.filter_window', { n: misfit.slice(-1) }));
     if (misfit) throw new Error(this.homey.__(`water.error.filter_${misfit}`));
     await super.onSettings({ oldSettings, newSettings, changedKeys });
-    if (changedKeys.includes('rest_temperature') && this.hasCapability(REST)) await this.setValue(REST, rest);
     // Lengths round up to whole 15 minutes, as planned: shown so in the settings (written once these are saved).
     const rounded = {};
     for (const key of ['filter_minutes', 'filter2_min_minutes']) {
