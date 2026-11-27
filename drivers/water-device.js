@@ -246,14 +246,34 @@ module.exports = class waterDevice extends mainDevice {
     return typeof keep === 'number' && Number.isFinite(keep) ? keep : null;
   }
 
+  /**
+   * @description Rest temperature: what the heater holds on its own between ready times (°C), for Heating demand stopped.
+   * A Water Heater's is its Keep; null when there is none.
+   */
+  restTemperature() {
+    return this.keepTemperature();
+  }
+
+  /**
+   * @description The temperature the heater's own filter cycles heat to, for the plan: learned, null when not known.
+   */
+  filterTarget() {
+    const learned = this.getStoreValue('filterTarget');
+    return typeof learned === 'number' && Number.isFinite(learned) ? learned : null;
+  }
+
   async onCapability_TARGET_TEMPERATURE(value) {
     this.log(`${this.getName()} - onCapability_TARGET_TEMPERATURE - ${value}`);
     try {
       const keep = this.keepTemperature();
+      const rest = keep === null ? this.restTemperature() : null;
       const max = this.getSetting('max_temperature');
-      const below = keep !== null && value <= keep;
+      const below = (keep !== null && value <= keep) || !water.restFits({ rest, ready: value });
       if (typeof value !== 'number' || !Number.isFinite(value) || below || value > max) {
-        throw new Error(keep === null ? this.homey.__('water.error.ready_range_no_keep', { max }) : this.homey.__('water.error.ready_range', { keep, max }));
+        let message = this.homey.__('water.error.ready_range_no_keep', { max });
+        if (keep !== null) message = this.homey.__('water.error.ready_range', { keep, max });
+        else if (rest !== null) message = this.homey.__('water.error.ready_range_rest', { rest, max });
+        throw new Error(message);
       }
       // Homey stores the value when the listener resolves; plan right after.
       this.setTimer('plan', () => this.plan(), 1000);
@@ -989,7 +1009,7 @@ module.exports = class waterDevice extends mainDevice {
         reachedFor: this.getStoreValue('reachedFor'),
         skippedFor: this.getStoreValue('skipAnnounced'),
         filters: this.filterList(now),
-        filterTarget: this.getStoreValue('filterTarget'),
+        filterTarget: this.filterTarget(),
         // A water heater heats to full on its own thermostat: nothing to hold through the use.
         hold: !this.heatsToFull()
       });
@@ -1092,8 +1112,8 @@ module.exports = class waterDevice extends mainDevice {
     // Mode Off leaves the heater to its own controls.
     if (this.mode() !== 'off') await this.writeHeaterSwitch(demand);
     if (this.initializing) return;
-    const tokens = { target_temperature: Number(target) || 0, reason };
-    await this.triggerFlow(demand ? 'heating_demand_started' : 'heating_demand_stopped', tokens);
+    if (demand) await this.triggerFlow('heating_demand_started', { target_temperature: Number(target) || 0, reason });
+    else await this.triggerFlow('heating_demand_stopped', { target_temperature: Number(target) || 0, rest_temperature: Number(this.restTemperature()) || 0, reason });
   }
 
   /**
@@ -1116,7 +1136,7 @@ module.exports = class waterDevice extends mainDevice {
       demand: result.demand,
       nextStart: result.nextStart,
       filters: this.filterList(now),
-      filterTarget: this.getStoreValue('filterTarget')
+      filterTarget: this.filterTarget()
     });
     let ready = none;
     if (estimate.readyAt !== null) ready = estimate.readyAt <= now ? nowText : this.formatTime(estimate.readyAt);

@@ -267,6 +267,8 @@
       "ready_max": "The target temperature is above Maximum: lower it first.",
       "ready_range": "The target temperature must be above keep (__keep__) and at most the maximum (__max__).",
       "ready_range_no_keep": "The target temperature must be at most the maximum (__max__).",
+      "ready_range_rest": "The target temperature must be above the rest temperature (__rest__) and at most the maximum (__max__).",
+      "rest_range": "The rest temperature must be below the target temperature (__ready__) and the maximum (__max__).",
       "time": "Enter the time as HH:mm, for example 18:00",
       "off": "Set the mode to Automatic first.",
       "filter_window": "Filter cycle __n__: enter the window as HH:mm within one day (from before to).",

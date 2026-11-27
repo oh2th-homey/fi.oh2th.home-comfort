@@ -454,6 +454,16 @@ test('decide: on the bath day a tub pre-heats in cheap day hours above ready, an
   assert.ok(water.heatTarget(pre, 37, 40) > 37, String(water.heatTarget(pre, 37, 40)));
 });
 
+test('restFits and filterTargetFor: the Rest temperature below ready and maximum, the filter target until learned', () => {
+  assert.strictEqual(water.restFits({ rest: 32, ready: 37, max: 40 }), true);
+  assert.strictEqual(water.restFits({ rest: 37, ready: 37, max: 40 }), false);
+  assert.strictEqual(water.restFits({ rest: 41, ready: null, max: 40 }), false);
+  assert.strictEqual(water.restFits({ rest: null, ready: 30, max: 40 }), true);
+  assert.strictEqual(water.filterTargetFor(34.6, 32), 34.6);
+  assert.strictEqual(water.filterTargetFor(null, 32), 32);
+  assert.strictEqual(water.filterTargetFor(undefined, null), null);
+});
+
 test('readyNews: once per ready time, when the state first becomes ready', () => {
   const use = { start: 18 * H, end: 19.5 * H };
   const ready = { use, demand: false, reason: { code: 'in_use' } };
