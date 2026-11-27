@@ -94,5 +94,8 @@
   },
   "2.9.2": {
     "en": "FIX: A Hot Tub ready time skipped over the price limit no longer heats or turns Heating ready on later, and the Outdoor temperature follows the Home Controller."
+  },
+  "2.10.0": {
+    "en": "NEW: Hot Tub stores heat on cheap nights, pre-heats above the ready temperature when it pays, splits Filtering a day over two cycles, and has a Rest temperature setting and token."
   }
 }
