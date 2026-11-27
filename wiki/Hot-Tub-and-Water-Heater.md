@@ -85,7 +85,7 @@ form, a virtual device updated by a flow can pass it on. To change the choices l
   (also over **Expensive above**), and holds it until you turn it off, at most as long as set in
   the settings. Turn it off to end it now. A good button for a panel next to the tub.
 - **State**: **Pre-heating** (heating in cheap hours ahead of a ready time's main heating, reason
-  *Cheap hours for 18:00*), **Heating** (the main heating, reason *Heating for 18:00*, or heating
+  *Cheap hours for 18:00*, or a Hot Tub storing heat, reason *Storing heat in cheap hours*), **Heating** (the main heating, reason *Heating for 18:00*, or heating
   demand is on otherwise), **Ready** (at the target temperature for a ready time,
   not heating now), **Waiting** (nothing to heat yet), **Stopped** (no water temperature, or at
   Maximum) or **Off** (the mode is Off).
@@ -199,11 +199,17 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    you need it.
 3. **Before a ready time** it picks the cheapest quarters, counting the heat lost while waiting. Until
    it has learned the heating curve (about a day or two of heating and waiting), it heats only
-   just in time instead of ahead. A Hot Tub pre-heats (heats before its latest start) only on the
-   day of the ready time, and only once the main heating for it is allowed: its prices are known
-   and not over **Expensive above**. Heat made a day ahead would mostly cool away. Pre-heating is
-   silent: **Heating started for a ready time** runs when the main heating starts.
-4. **Latest safe start**: when waiting longer would miss the ready time, it heats now, whatever
+   just in time instead of ahead. A Hot Tub pre-heats (heats before its latest start) on any day,
+   once the main heating for it is allowed: its prices are known and not over **Expensive above**.
+   Heat made on a cheap night loses only a few per cent a day, so a much cheaper night before the
+   bath day is used. Pre-heating is silent: **Heating started for a ready time** runs when the main
+   heating starts.
+4. **Storing heat** (Hot Tub): between ready times, and while the prices of the next main heating
+   aren't known yet, it may heat on a cheap night up to the target temperature, so that its filter
+   cycles need less heating at dearer prices later. Only on prices already known, only when it
+   cuts the filter cycles' heating cost by at least a fifth, never over **Expensive above**, and
+   only once the temperature its filter cycles heat to has been learned. Silent, like pre-heating.
+5. **Latest safe start**: when waiting longer would miss the ready time, it heats now, whatever
    the price. This covers a wrong model and late prices. It counts the water cooling until the
    start and aims to be ready **Ready ahead** minutes early. While little is learned it assumes a slower
    heater (80 %) and faster heat loss while heating (125 %) than learned; this margin shrinks as
