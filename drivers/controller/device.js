@@ -3,6 +3,7 @@
 const { localTime, strToMins, localDate, addDays, isDate, isTime, updateCapabilities, formatTemperature } = require('oh2th-homey-helpers');
 const mainDevice = require('../main-device');
 const prices = require('../../lib/prices');
+const planner = require('../../lib/plan');
 const daily = require('../../lib/daily');
 const water = require('../../lib/water');
 const meters = require('../../lib/meters');
@@ -372,6 +373,14 @@ module.exports = class controllerDevice extends mainDevice {
   }
 
   /**
+   * @description The forecast points [[ms, °C], …] when there is a usable forecast, else null (the zones' plans).
+   */
+  forecastPoints(now = Date.now()) {
+    const stored = this.getStoreValue('forecast');
+    return this.forecastOn() && forecast.usable(stored, now) ? stored.points : null;
+  }
+
+  /**
    * @description Shared state read by the zones.
    */
   getSharedState() {
@@ -380,8 +389,7 @@ module.exports = class controllerDevice extends mainDevice {
       season: this.getSeason(),
       longAbsence: this.getCapabilityValue('is_long_absence') === true,
       expensive: this.getCapabilityValue('is_expensive') === true,
-      // The price model's own peak, and the home's price level (normal, high, expensive).
-      peak: this.pricePeakNow === true,
+      // The home's price level (normal, high, expensive).
       priceLevel: this.getCapabilityValue('enum_price_level'),
       price: this.getCapabilityValue('measure_monetary'),
       outdoor: this.outdoorTemperature(),
@@ -749,6 +757,39 @@ module.exports = class controllerDevice extends mainDevice {
   }
 
   /**
+   * @description The price slots the plans use (yesterday to tomorrow): the price model's peaks with the plan's minimum
+   * gap, and the home's levels. The one price model since the block planner (issue #4).
+   */
+  planSlots(now = Date.now(), settings = this.getSettings()) {
+    return prices.evaluateSlots({
+      days: this.getStoreValue('prices') || {},
+      timeZone: this.homey.clock.getTimezone(),
+      now,
+      resolution: this.priceResolution(),
+      minDelta: planner.SPIKE_MIN_DELTA,
+      ceiling: settings.price_ceiling,
+      high: settings.price_high
+    });
+  }
+
+  /**
+   * @description The home's plan (around a base of 0): its lower blocks are Expensive now, the same rules as the zones'
+   * plans with the default settings. Made again when new prices arrive, keeping the running block.
+   * @returns {Array} blocks [{ time, end, level, reason }]
+   */
+  async updateHomePlan(now, settings = this.getSettings()) {
+    const slots = this.planSlots(now, settings);
+    const until = slots.reduce((last, slot) => (slot.price !== null ? slot.end : last), null);
+    const stored = this.getStoreValue('homePlan');
+    const key = `${settings.price_ceiling}|${settings.price_high}`;
+    if (stored && stored.until === until && stored.key === key && planner.current(stored.blocks, now)) return stored.blocks;
+    const previous = stored && stored.key === key ? (stored.blocks || []).filter((block) => block.end > now) : null;
+    const blocks = planner.blocks(planner.keepRunning(previous, planner.plan({ slots, now, base: 0 }), now));
+    await this.setStoreValue('homePlan', { until, key, blocks }).catch(this.error);
+    return blocks;
+  }
+
+  /**
    * @description Evaluate the current price slot and update price capabilities and reason.
    */
   async evaluatePrices(settings = this.getSettings(), firstRun = false) {
@@ -759,28 +800,31 @@ module.exports = class controllerDevice extends mainDevice {
       timeZone,
       now,
       resolution: this.priceResolution(),
-      model: settings.price_model,
-      pct: settings.price_above_average_pct,
-      minDelta: settings.price_min_delta,
+      minDelta: planner.SPIKE_MIN_DELTA,
       ceiling: settings.price_ceiling,
       high: settings.price_high
     });
-    // One reason (issue #44); prices from Power by the Hour that could not be read: say why, before it.
-    const reasons = [prices.headline(result)];
+    // Expensive now: a lower block of the home's plan.
+    const block = result.price === null ? null : planner.current(await this.updateHomePlan(now, settings), now);
+    const expensive = !!block && block.level === 'lower';
+    // One reason (issue #44): over Expensive above, the plan's block, over High above, else Normal or No price now.
+    let reason = prices.headline(result);
+    if (reason.code !== 'over_ceiling' && block && block.level !== 'target') reason = { code: `plan_${block.reason.code}`, args: block.reason.args };
+    else if (['peak', 'not_peak', 'above_average', 'not_above_average'].includes(reason.code)) reason = { code: 'not_peak', args: {} };
+    // Prices from Power by the Hour that could not be read: say why, before it.
+    const reasons = [reason];
     if (this.getStoreValue('priceSource') && this.pricesError) reasons.unshift({ code: 'source_error', args: { detail: this.pricesError } });
     const wasExpensive = this.getCapabilityValue('is_expensive') === true;
     const wasLevel = this.getCapabilityValue('enum_price_level');
-    const wasPeak = this.pricePeakNow === true;
-    this.pricePeakNow = result.peak === true;
 
     await this.setValue('measure_monetary', result.price, firstRun);
-    await this.setValue('is_expensive', result.expensive, firstRun);
+    await this.setValue('is_expensive', expensive, firstRun);
     await this.setValue('enum_price_level', result.level, firstRun);
     await this.setValue('text_prices_until', result.until ? this.formatLocal(result.until) : this.homey.__('price.none'), firstRun);
     // In Automatic the season's reason first (issue #6).
     await this.setValue('text_reason', [this.seasonReasonText(this.seasonDecision), this.reasonText(reasons)].filter(Boolean).join('; '), firstRun);
 
-    if (!firstRun && (wasExpensive !== result.expensive || wasLevel !== result.level || wasPeak !== this.pricePeakNow)) await this.homey.app.onSharedStateChanged();
+    if (!firstRun && (wasExpensive !== expensive || wasLevel !== result.level)) await this.homey.app.onSharedStateChanged();
     return result;
   }
 
@@ -829,23 +873,16 @@ module.exports = class controllerDevice extends mainDevice {
   }
 
   /**
-   * @description The stored prices as slots, yesterday to tomorrow, each with the decision the price settings give it.
+   * @description The stored prices as slots, yesterday to tomorrow: the home plan's lower blocks are the peaks (Expensive
+   * now), the home's levels as set.
    */
   graphPriceSlots(now) {
-    const settings = this.getSettings();
-    return views.priceSlots(
-      {
-        days: this.getStoreValue('prices') || {},
-        timeZone: this.homey.clock.getTimezone(),
-        resolution: this.priceResolution(),
-        model: settings.price_model,
-        pct: settings.price_above_average_pct,
-        minDelta: settings.price_min_delta,
-        ceiling: settings.price_ceiling,
-        high: settings.price_high
-      },
-      now
-    );
+    const blocks = (this.getStoreValue('homePlan') || {}).blocks || [];
+    return this.planSlots(now).map((slot) => {
+      const block = planner.current(blocks, slot.time);
+      const peak = slot.price !== null && !!block && block.level === 'lower';
+      return { ...slot, peak, expensive: peak || slot.level === 'expensive' };
+    });
   }
 
   async graphViews(common) {
@@ -862,7 +899,13 @@ module.exports = class controllerDevice extends mainDevice {
     const unit = `${String(this.getSetting('currency') || '€').trim() || '€'}/kWh`;
     return reasons
       .map(({ code, args }) => {
-        const formatted = Object.fromEntries(Object.entries(args).map(([key, value]) => [key, typeof value === 'number' && !['pct', 'minutes'].includes(key) ? `${value.toFixed(2)} ${unit}` : value]));
+        const formatted = Object.fromEntries(
+          Object.entries(args).map(([key, value]) => {
+            // Times of a plan block.
+            if (key === 'from' || key === 'to') return [key, localTime(this, new Date(value)).time];
+            return [key, typeof value === 'number' && !['pct', 'minutes'].includes(key) ? `${value.toFixed(2)} ${unit}` : value];
+          })
+        );
         return this.homey.__(`price.${code}`, formatted);
       })
       .join('; ');

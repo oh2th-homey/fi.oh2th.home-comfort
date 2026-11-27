@@ -7,6 +7,9 @@ const pipeline = require('../../lib/pipeline');
 const daily = require('../../lib/daily');
 const meters = require('../../lib/meters');
 const views = require('../../lib/views');
+const planner = require('../../lib/plan');
+const learn = require('../../lib/learn');
+const forecast = require('../../lib/forecast');
 
 const VERIFY_MS = 60 * 1000;
 const RETRY_BACKOFF_MIN = [15, 30, 60];
@@ -45,6 +48,11 @@ const SETPOINTS = {
 };
 // Values in reason texts that are temperature differences, not temperatures.
 const DIFFERENCE_ARGS = ['step'];
+// Values in reason texts that are times of a plan block.
+const TIME_ARGS = ['from', 'to'];
+// A forecast that moved this much (°C) at some hour of the plan makes a new plan.
+const FORECAST_REPLAN = 2;
+const HOUR_MS = 60 * 60 * 1000;
 
 function round1(value) {
   return typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 10) / 10 : null;
@@ -143,6 +151,7 @@ module.exports = class zoneDevice extends mainDevice {
       await this.updateFollowHours(Date.now());
       await this.subscribeMembers();
       this.updateClimate(Date.now());
+      await this.showLearned();
       await this.evaluate({ urgent: true, firstRun: check });
     } catch (error) {
       this.setUnavailable(error).catch(this.error);
@@ -326,14 +335,6 @@ module.exports = class zoneDevice extends mainDevice {
     await this.updateFollowHours(Date.now());
     await this.evaluate({ urgent: true });
     return true;
-  }
-
-  /**
-   * @description At price peaks: 'eco', 'off' or 'ignore'.
-   */
-  pricePeak() {
-    const value = this.getSetting('price_peak');
-    return ['eco', 'off', 'ignore'].includes(value) ? value : 'eco';
   }
 
   /**
@@ -568,8 +569,9 @@ module.exports = class zoneDevice extends mainDevice {
       action: decision.action || null,
       aim: decision.aim || null,
       windowOpen: this.windowWasOpen === true,
-      // The price peak acted: eco or off because of the price, not only a zone that follows prices.
+      // The price lowered the aim: a lower block (or eco at a peak without a plan).
       pricePeak: decision.pricePeak === true,
+      level: decision.level || null,
       lowTemperature: decision.lowTemperature === true
     };
   }
@@ -581,12 +583,112 @@ module.exports = class zoneDevice extends mainDevice {
    * @param {Object} sample - From historySample
    * @param {number|null} price - The quarter's price
    */
-  async addToDay(date, sample, price) {
+  async addToDay(date, sample, price, outdoor = null, ms = Date.now()) {
     const { day, finished } = daily.addQuarter(this.getStoreValue('day'), date, { energy: sample.energy, price, temperature: sample.temperature, eco: sample.aim === 'eco' });
     await this.setStoreValue('day', day).catch(this.error);
     const today = daily.summary(day);
     await this.setValue(ENERGY_TODAY, round3(today.kWh));
+    await this.learnQuarter(date, sample, price, outdoor, ms);
     return finished;
+  }
+
+  /**
+   * Plan (issue #4).
+   */
+
+  /**
+   * @description The largest setpoint step of the zone's thermostats and A/Cs, 0.5 when none.
+   */
+  memberStep() {
+    const steps = this.getMembers()
+      .filter((member) => (member.control === 'thermostat' || member.control === 'ac') && typeof member.step === 'number')
+      .map((member) => member.step);
+    return steps.length ? Math.max(...steps) : 0.5;
+  }
+
+  learnState() {
+    return learn.state(this.getStoreValue('learn'), this.memberStep());
+  }
+
+  /**
+   * @description Add the quarter to the learning (lib/learn.js); at the end of a day it may take one step of N, the
+   * window or the dead band.
+   */
+  async learnQuarter(date, sample, price, outdoor, ms) {
+    const { state, finished } = learn.addQuarter(this.learnState(), date, {
+      ms,
+      level: sample.level,
+      energy: sample.energy,
+      price,
+      outdoor,
+      temperature: sample.temperature,
+      cooling: sample.action === 'cool'
+    });
+    let next = state;
+    if (finished) {
+      const result = learn.learnDay(state, learn.dayRecord(finished), { memberStep: this.memberStep(), hasMeter: this.hasPower() });
+      next = result.state;
+      if (result.change) {
+        const { param, from, to, code } = result.change;
+        this.log(`${this.getName()} - learnQuarter - ${param} ${from} => ${to} (${code})`);
+      }
+    }
+    await this.setStoreValue('learn', next).catch(this.error);
+    if (finished) await this.showLearned(next);
+  }
+
+  /**
+   * @description The read-only setting Learned: N, the window and the dead band, and a step on trial.
+   */
+  async showLearned(s = this.learnState()) {
+    const imperial = this.homey.app.isImperial();
+    const values = {
+      n: formatDifference(s.n, imperial),
+      window: s.window,
+      deadBand: Math.round(s.deadBand * 100)
+    };
+    let text = this.homey.__('plan.learned', values);
+    if (s.trial) text += `; ${this.homey.__('plan.trial', { param: this.homey.__(`plan.param_${s.trial.param}`), since: s.trial.start })}`;
+    if (this.getSetting('plan_learned') !== text) await this.setSettings({ plan_learned: text }).catch(this.error);
+  }
+
+  /**
+   * @description The zone's plan from now to the end of the known prices, made again when new prices arrive, the
+   * forecast moves by FORECAST_REPLAN or more, or a fact changes (season, comfort or eco, the learned window or dead
+   * band). A new plan keeps the running block, except after a fact change or at a new price spike.
+   * @param {number} ms - Now
+   * @param {Object} decision - zone.decide() with the plan at target: the base and the action
+   * @param {Object} controller - The Home Controller
+   * @returns {Array} blocks [{ time, end, level, reason }]
+   */
+  async updatePlan(ms, decision, controller) {
+    const s = this.learnState();
+    const cooling = decision.action === 'cool';
+    const key = [decision.action, decision.base, s.window, s.deadBand].join('|');
+    const slots = controller.planSlots(ms);
+    const until = slots.reduce((last, slot) => (slot.price !== null ? slot.end : last), null);
+    const stored = this.getStoreValue('plan');
+    // Without a usable forecast every quarter weighs the same (the outdoor temperature now held constant).
+    const points = controller.forecastPoints(ms);
+    const at = (t) => (points ? forecast.temperatureAt(points, t) : null);
+    const moved = () => (stored.outdoor || []).some(([t, value]) => t >= ms && typeof value === 'number' && typeof at(t) === 'number' && Math.abs(at(t) - value) >= FORECAST_REPLAN);
+    let cause = null;
+    if (!stored || stored.key !== key) cause = 'facts';
+    else if (stored.until !== until) cause = 'prices';
+    else if (!planner.current(stored.blocks, ms)) cause = 'ended';
+    else if (points && moved()) cause = 'forecast';
+    if (!cause) return stored.blocks;
+
+    const outdoor = points ? slots.map((slot) => (slot.price !== null && slot.end > ms ? at(Math.max(slot.time, ms)) : null)) : null;
+    const hours = [];
+    for (let t = ms; points && until !== null && t < until; t += HOUR_MS) hours.push([t, at(t)]);
+    const next = planner.plan({ slots, now: ms, base: decision.base, cooling, window: s.window, deadBand: s.deadBand, outdoor });
+    const previous = cause === 'facts' ? null : (stored.blocks || []).filter((block) => block.end > ms);
+    const blocks = planner.blocks(planner.keepRunning(previous, next, ms));
+    await this.setStoreValue('plan', { key, until, outdoor: hours, blocks }).catch(this.error);
+    const changes = blocks.filter((block, i) => i > 0 && block.level !== blocks[i - 1].level).length;
+    this.log(`${this.getName()} - updatePlan - ${cause}: ${blocks.length} blocks, ${changes} level changes${until ? ` until ${new Date(until).toISOString()}` : ''}`);
+    return blocks;
   }
 
   /**
@@ -630,7 +732,23 @@ module.exports = class zoneDevice extends mainDevice {
     const windowOpen = this.windowOpen(ms);
     if (windowOpen !== this.windowWasOpen) this.log(`${this.getName()} - evaluate - door or window open past the delay: ${windowOpen}`);
     this.windowWasOpen = windowOpen;
-    const decision = zone.decide({ shared, source, zone: this.zoneRules(ms, windowOpen), temperature: this.getCapabilityValue(TEMPERATURE), now: ms });
+    const rules = this.zoneRules(ms, windowOpen);
+    const input = { shared, source, temperature: this.getCapabilityValue(TEMPERATURE), now: ms };
+    // First at target, for the base and whether the plan applies; then with the plan's level now, or the fallback.
+    let decision = zone.decide({ ...input, zone: { ...rules, plan: { level: 'target', reason: null } } });
+    let level = null;
+    if (decision.priceDriven) {
+      let block = null;
+      try {
+        // Controller missing: the stored plan while it lasts.
+        const blocks = controller ? await this.updatePlan(ms, decision, controller) : (this.getStoreValue('plan') || {}).blocks;
+        block = planner.current(blocks, ms);
+      } catch (error) {
+        this.error(`${this.getName()} - evaluate - plan: ${error}`);
+      }
+      decision = zone.decide({ ...input, zone: { ...rules, plan: block ? { level: block.level, reason: block.reason } : null } });
+      level = decision.level;
+    }
     this.decision = decision;
     if (decision.outdoorAllowed !== this.getStoreValue('outdoorAllowed')) await this.setStoreValue('outdoorAllowed', decision.outdoorAllowed).catch(this.error);
     if (decision.auxiliaryComfort !== this.getStoreValue('auxiliaryComfort')) await this.setStoreValue('auxiliaryComfort', decision.auxiliaryComfort).catch(this.error);
@@ -649,6 +767,7 @@ module.exports = class zoneDevice extends mainDevice {
     // No target in manual or when members are off: show none instead of the last one.
     await this.setValue(TARGET, target, firstRun);
     await this.setValue('is_eco', decision.eco, firstRun);
+    await this.setValue('enum_plan_level', level, firstRun);
     await this.setValue('text_reason', reason, firstRun);
     // Only real problems: member write failed, relays without temperature, low temperature, controller missing for over an hour.
     await this.setValue('alarm_problem', source === 'fallback' || decision.lowTemperature || this.issues.some((issue) => issue.alarm), firstRun);
@@ -677,8 +796,7 @@ module.exports = class zoneDevice extends mainDevice {
       heatAllYear: this.getSetting('heat_all_year') === true,
       auxiliary: this.getSetting('auxiliary') === true,
       auxiliaryComfort: this.getStoreValue('auxiliaryComfort'),
-      pricePeak: this.pricePeak(),
-      priceExpensive: this.getSetting('price_expensive') === 'comfort' ? 'comfort' : 'peak',
+      n: this.learnState().n,
       outdoorLimit: { enabled: this.getSetting('outdoor_limit') === true, onBelow: this.getSetting('outdoor_on_below'), offAbove: this.getSetting('outdoor_off_above') },
       outdoorAllowed: this.getStoreValue('outdoorAllowed')
     };
@@ -706,7 +824,7 @@ module.exports = class zoneDevice extends mainDevice {
       rows,
       temperature,
       target: this.getCapabilityValue(TARGET),
-      input: { shared, source, zone: this.zoneRules(common.now, this.windowWasOpen === true), temperature }
+      input: { shared, source, zone: this.zoneRules(common.now, this.windowWasOpen === true), temperature, blocks: (this.getStoreValue('plan') || {}).blocks || [] }
     });
   }
 
@@ -719,6 +837,7 @@ module.exports = class zoneDevice extends mainDevice {
           const at = localTime(this, new Date(value));
           return [key, at.date === localTime(this).date ? at.time : `${at.day}.${at.month}. ${at.time}`];
         }
+        if (TIME_ARGS.includes(key)) return [key, localTime(this, new Date(value)).time];
         if (typeof value !== 'number') return [key, value];
         return [key, DIFFERENCE_ARGS.includes(key) ? formatDifference(value, imperial) : formatTemperature(value, imperial)];
       })
@@ -908,7 +1027,8 @@ module.exports = class zoneDevice extends mainDevice {
           on,
           temperature: this.getCapabilityValue(TEMPERATURE),
           target,
-          eco: this.decision.eco === true,
+          // An enable relay is off in eco and in a lower block.
+          eco: this.decision.eco === true || this.decision.level === 'lower',
           heating: true,
           mode: member.relayMode === 'enable' ? 'enable' : 'thermostat',
           onBelow: typeof member.relayOnBelow === 'number' ? member.relayOnBelow : pipeline.RELAY_ON_BELOW,

@@ -114,14 +114,14 @@ test('price slots carry the price model decision', () => {
   assert.ok(missing.every((slot) => slot.price === null && !slot.expensive));
 });
 
-test('zone images: history today, the expected target ahead, eco time tomorrow', () => {
+test('zone images: history today, the expected target ahead, lower time tomorrow', () => {
   const c = common(priceDays((q, date) => (date === '2026-11-21' && q >= 32 && q < 34 ? 0.3 : 0.05)));
   const rows = [];
   for (let time = c.days.today.start; time + Q <= NOW; time += Q) rows.push({ time, temperature: 21, target: 21.5, low: 19.5, high: 21.5 });
   const input = {
     shared: { occupancy: 'present', season: 'heating', longAbsence: false, expensive: false },
     source: 'live',
-    zone: { mode: 'auto', heat: 21.5, eco: 19.5, occupancyRule: 'follows', pricePeak: 'eco' },
+    zone: { mode: 'auto', heat: 21.5, eco: 19.5, occupancyRule: 'follows' },
     temperature: 21
   };
   const [today, tomorrow] = views.zoneViews(c, { rows, temperature: 21.2, target: 21.5, input });
@@ -132,8 +132,14 @@ test('zone images: history today, the expected target ahead, eco time tomorrow',
   assert.ok(past.slots.every((slot) => slot.end <= NOW));
   assert.ok(ahead.dashed && ahead.slots[0].time === NOW);
   assert.strictEqual(measured.points[measured.points.length - 1].time, NOW);
-  // Tomorrow: a 30-minute peak at 08:00 is eco.
-  assert.strictEqual(tomorrow.spec.headline, 'Eco 0:30 h');
+  // Tomorrow without a plan: a 30-minute peak at 08:00 is eco (the fallback).
+  assert.strictEqual(tomorrow.spec.headline, 'Lower 0:30 h');
+  // With the zone's plan: its lower block of an hour, at comfort - 0.5.
+  const start = c.days.tomorrow.start + 32 * Q;
+  const blocks = [{ time: start, end: start + 4 * Q, level: 'lower', reason: { code: 'spike', args: {} } }];
+  const [, planned] = views.zoneViews(c, { rows, temperature: 21.2, target: 21.5, input: { ...input, blocks } });
+  assert.strictEqual(planned.spec.headline, 'Lower 1:00 h');
+  assert.ok(planned.spec.series[1].slots.some((slot) => slot.value === 21));
   assert.strictEqual(tomorrow.spec.empty, null);
   assert.ok(tomorrow.spec.strip.slots.some((slot) => slot.color === charts.COLOR.peak));
 });

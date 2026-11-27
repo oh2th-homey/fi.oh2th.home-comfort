@@ -40,5 +40,5 @@ homey app install
 - [Prices](Prices): energy prices from Power by the Hour.
 - [Graphs](Graphs): today and tomorrow as images on the devices.
 - [Flow cards](Flow-cards): the cards the app adds.
-- [How to](How-to): presence, guests, price peaks, relays, air conditioners and more.
+- [How to](How-to): presence, guests, prices, relays, air conditioners and more.
 - [Troubleshooting](Troubleshooting)

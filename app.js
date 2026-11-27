@@ -118,7 +118,7 @@ module.exports = class HomeComfortApp extends Homey.App {
       const slot = await this.history.slot(zone.getData().id, zone.getName());
       const sample = zone.historySample(now.getTime());
       zones.push({ slot, ...sample });
-      const finished = await zone.addToDay(date, sample, shared.price);
+      const finished = await zone.addToDay(date, sample, shared.price, shared.outdoor, now.getTime());
       if (finished) days.push(daily.row(finished, slot));
     }
     if (controller) {

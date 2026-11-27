@@ -153,16 +153,16 @@
   },
   "price": {
     "none": "No prices",
-    "off": "Price model off",
     "unknown": "No price now",
-    "hourly_fallback": "__minutes__-minute prices: above average",
-    "peak": "Price peak: over __threshold__",
     "not_peak": "Normal",
-    "above_average": "Above average: over __threshold__",
-    "not_above_average": "Normal",
     "over_ceiling": "Expensive: over __ceiling__",
     "over_high": "High: over __high__",
-    "source_error": "Power by the Hour: __detail__"
+    "source_error": "Power by the Hour: __detail__",
+    "plan_spike": "Lower: price spike __from__-__to__",
+    "plan_dearer": "Lower: dearer __from__-__to__",
+    "plan_cheaper": "Higher: cheaper __from__-__to__",
+    "plan_store": "Higher: storing for __from__-__to__",
+    "plan_preheat": "Higher: colder ahead"
   },
   "zone": {
     "controller_last": "Controller missing: last state",
@@ -183,11 +183,15 @@
     "window_open": "Window open: eco",
     "outdoor_warm": "Outdoor __outdoor__: off",
     "always_comfort": "Always comfort",
-    "expensive_off": "Price peak: off",
     "eco_equals_comfort": "eco = comfort",
     "follow_home": "Follow home until __until__",
     "auxiliary": "Auxiliary: eco",
-    "auxiliary_needed": "Auxiliary needed: comfort"
+    "auxiliary_needed": "Auxiliary needed: comfort",
+    "plan_spike": "Lower: price spike __from__-__to__",
+    "plan_dearer": "Lower: dearer __from__-__to__",
+    "plan_cheaper": "Higher: cheaper __from__-__to__",
+    "plan_store": "Higher: storing for __from__-__to__",
+    "plan_preheat": "Higher: colder ahead"
   },
   "member": {
     "heating_device_cooling": "off (heating only)",
@@ -334,7 +338,7 @@
     "temperature": "Temperature",
     "target": "Target",
     "band": "Eco-comfort",
-    "peak": "Price peak",
+    "peak": "Lower",
     "expensive": "Expensive",
     "price": "Price",
     "outdoor": "Outdoor",
@@ -344,7 +348,7 @@
     "no_prices": "Prices not known yet",
     "no_ready": "No ready time",
     "zone_now": "__temperature__ · target __target__",
-    "zone_tomorrow": "Eco __eco__ h",
+    "zone_tomorrow": "Lower __lower__ h",
     "price_now": "Now __price__",
     "price_average": "Average __price__",
     "outdoor_now": "outdoor __outdoor__",
@@ -367,5 +371,12 @@
     "last_use_was": "Last use was __category__",
     "no_recent_use": "No water use in the last 15 minutes",
     "not_ticked": "That water use is not ticked on this Water Monitor"
+  },
+  "plan": {
+    "learned": "Offset __n__, window __window__ h, dead band __deadBand__ %",
+    "trial": "__param__ on trial since __since__",
+    "param_n": "offset",
+    "param_window": "window",
+    "param_deadBand": "dead band"
   }
 }

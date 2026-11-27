@@ -4,7 +4,7 @@
     "en": "Price level"
   },
   "hint": {
-    "en": "The price now against the home's levels: High above (a warning, heating as planned) and Expensive above (zones to eco, hot tubs and water heaters don't heat)."
+    "en": "The price now against the home's levels: High above (a warning, heating as planned) and Expensive above (zones lower, hot tubs and water heaters don't heat)."
   },
   "values": [
     {

@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 
-const { plan, keepRunning, current, changes, runs, horizon } = require('../lib/plan');
+const { plan, keepRunning, current, changes, runs, horizon, blocks, demandWeights, offset } = require('../lib/plan');
 
 const Q = 15 * 60000;
 const T0 = Date.UTC(2026, 10, 20, 0);
@@ -112,4 +112,61 @@ test('current: the entry of the running quarter or null', () => {
   const result = plan({ slots: slots(flat(8)), now: T0, base: 21 });
   assert.strictEqual(current(result, T0 + 3 * Q + 5).time, T0 + 3 * Q);
   assert.strictEqual(current(result, T0 + 20 * Q), null);
+});
+
+test('demand weights from the forecast: colder quarters weigh more, unknown ones take the last known', () => {
+  const w = demandWeights([0, null, -10, -10], 20, false, 0, 4, 4);
+  assert.deepStrictEqual(
+    w.map((v) => Math.round(v * 100) / 100),
+    [0.8, 0.8, 1.2, 1.2]
+  );
+  assert.deepStrictEqual(demandWeights(null, 20, false, 0, 4, 4), [1, 1, 1, 1]);
+  // Cooling: warmer quarters weigh more; a warm hour in heating still weighs something.
+  const cool = demandWeights([30, 26], 24, true, 0, 2, 2);
+  assert.ok(cool[0] > cool[1]);
+  assert.ok(demandWeights([25, 0], 20, false, 0, 2, 2)[0] > 0);
+});
+
+test('the forecast sizes the store: a lower block in a cold hour stores longer', () => {
+  const prices = [...flat(16, 0.1), ...flat(4, 0.3), ...flat(4, 0.1)];
+  const mild = plan({ slots: slots(prices, [16, 17, 18, 19]), now: T0, base: 21, deadBand: 10, outdoor: flat(24, 0) });
+  const outdoor = [...flat(16, 1), ...flat(4, -19), ...flat(4, 1)];
+  const cold = plan({ slots: slots(prices, [16, 17, 18, 19]), now: T0, base: 21, deadBand: 10, outdoor });
+  assert.ok(cold.filter((e) => e.level === 'higher').length > mild.filter((e) => e.level === 'higher').length);
+});
+
+test('cold snap ahead: cheap quarters before it pre-heat; warm spell ahead: cheaper quarters do not store', () => {
+  // A slightly cheaper hour at 02-03 (inside the dead band of 1 c), otherwise flat; no spikes.
+  const prices = flat(48, 0.2);
+  for (let i = 8; i < 12; i++) prices[i] = 0.193;
+  const steady = plan({ slots: slots(prices), now: T0, base: 21, outdoor: flat(48, 0) });
+  assert.strictEqual(steady[8].level, 'target');
+  const colder = [...flat(12, 0), ...flat(36, -5)];
+  const snap = plan({ slots: slots(prices), now: T0, base: 21, outdoor: colder });
+  assert.strictEqual(snap[8].level, 'higher');
+  assert.strictEqual(snap[8].reason.code, 'preheat');
+  // Clearly cheaper (2 c) stores, unless a warm spell follows.
+  for (let i = 8; i < 12; i++) prices[i] = 0.18;
+  assert.strictEqual(plan({ slots: slots(prices), now: T0, base: 21, outdoor: flat(48, 0) })[8].reason.code, 'cheaper');
+  const warmer = [...flat(12, 0), ...flat(36, 5)];
+  const warm = plan({ slots: slots(prices), now: T0, base: 21, outdoor: warmer });
+  assert.strictEqual(warm[8].level, 'target');
+});
+
+test('blocks: runs of one level and reason, usable by current and keepRunning', () => {
+  const prices = flat(24);
+  prices[10] = 0.3;
+  const entries = plan({ slots: slots(prices, [10]), now: T0, base: 21 });
+  const b = blocks(entries);
+  assert.strictEqual(b.length, changes(entries) + 1);
+  assert.strictEqual(current(b, T0 + 10 * Q).level, 'lower');
+  const firstHigher = entries.findIndex((e) => e.level === 'higher');
+  const now = T0 + firstHigher * Q + 1;
+  const kept = keepRunning(
+    b.filter((e) => e.end > now),
+    plan({ slots: slots(flat(24)), now, base: 21 }),
+    now
+  );
+  assert.strictEqual(current(kept, now).level, 'higher');
+  assert.deepStrictEqual([offset('higher', 0.5), offset('lower', 0.5), offset('target', 0.5)], [0.5, -0.5, 0]);
 });

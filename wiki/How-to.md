@@ -22,31 +22,43 @@ goes back to Always eco.
 
 <img src="images/zone-device-guest.png" alt="A guest room following home for 24 hours" width="300">
 
-## Save on price peaks
+## Heat on the best prices
 
 1. Choose the price device from Power by the Hour (see [Prices](Prices)).
-2. Choose the price model in the controller settings:
-   - **Rate is highest** (default, needs 15-minute prices): only short peaks of one or two
-     quarters count, also across the hour. A price must also be at least the **minimum price
-     difference** (default 0.01 per kWh) above the local median, so cheap and flat days and small
-     bumps have no peaks: a smaller peak only moves the heat by a quarter and saves nothing.
-   - **Above average**: every quarter more than the percentage (default 30 %) above today's
-     average counts.
-   - Two price levels for the whole home, 0 for none. **Price level** on the controller shows
-     where the price is, and **Price level changed** warns (for example by a notification):
-     - **High above**: a warning only; heating runs as planned.
-     - **Expensive above**: always expensive, whatever the model, also with the model Off. Zones
-       go to eco (or off, by their peak rule), or keep comfort when their **At Expensive level** is
-       Allow comfort (e.g. an A/C). Hot tubs and water heaters don't heat at all, not
-       even to hold Keep: they wait for the price to drop (a water heater's night block still
-       heats). **Heating held by the price ceiling** warns when the hot water runs low meanwhile.
-3. During a peak the controller shows **Expensive now**. Zones go to eco, or off if their **At
-   price peaks** setting is Off, and return when the peak ends. Zones set to Ignore stay as they
-   are. Set heat pump and A/C zones to Ignore: a peak lasts a quarter or two, too short to be worth
-   stopping a compressor.
+2. Each zone plans its heat on the known prices, from now to the end of tomorrow's prices once
+   they are published. Each hour or more gets one of three levels around comfort (or eco when
+   nobody is home):
+   - **Lower**, by the zone's offset (0.5 °C at first): price spikes, and stretches clearly
+     dearer than the hours around them. Spikes less than an hour or so apart are one block of at
+     most 4 hours.
+   - **Higher**, by the same offset: the cheapest hours before a lower block store the heat the
+     zone skips in it, and clearly cheaper stretches heat a little more. With the
+     [outdoor forecast](Home-Controller#outdoor-forecast) on, colder hours need more stored heat,
+     cheap hours before a cold snap pre-heat, and nothing is stored before a warm spell.
+   - **Target**: comfort or eco as usual.
 
-Use **Expensive now changed** or **Price is expensive** for other things that should follow the
-price, such as a water heater.
+   A zone changes level a few times a day instead of at every expensive quarter, so heat pumps
+   and air conditioners follow the plan too. The plan is made again when new prices arrive, the
+   forecast changes by 2 °C or more, or something changes (occupancy, setpoints, season). The
+   running block is kept until it ends, except for a new price spike.
+3. Each zone learns its own offset (0.5-1 °C), how far it looks for cheaper hours and how
+   small a price difference counts. It changes one of them a small step at a time, at most once
+   a day after three days at similar outdoor temperatures, and keeps the step only when the
+   zone's average price got lower. The zone's settings show what it has learned under
+   **Learned**. Zones without a power meter keep the 0.5 °C offset.
+4. Two price levels for the whole home, 0 for none. **Price level** on the controller shows
+   where the price is, and **Price level changed** warns (for example by a notification):
+   - **High above**: a warning only; heating runs as planned.
+   - **Expensive above**: always a lower block. Hot tubs and water heaters don't heat at all, not
+     even to hold Keep: they wait for the price to drop (a water heater's night block still
+     heats). **Heating held by the price ceiling** warns when the hot water runs low meanwhile.
+
+The zone shows its level now as **Plan**. The controller shows **Expensive now** during a lower
+block of the home's plan (the same rules with the starting values). Use **Expensive now changed**
+or **Price is expensive** for other things that should follow the price.
+
+Boost, an open window, Off and Manual override the plan. An **Auxiliary heater** zone keeps its
+own rule: eco, comfort when needed, and eco during Expensive now.
 
 ## Heat a room with a heater on a plug or relay
 
@@ -126,11 +138,11 @@ notification.
 Each zone shows a **Reason**, for example:
 
 - `Home: comfort`, `Out: eco` or `Away: eco`
-- `Price peak: eco`
+- `Lower: price spike 07:00-09:00` or `Higher: storing for 07:00-09:00`
 - `Boost 22 °C until 07:25`
 - `Window open: eco`
 - `Season off; <device>: fan`
 - `<device>: manual change, restoring later`
 
-The Home Controller shows the price reason, for example `Normal`, `Price peak: over 0.27 €/kWh` or
-`Expensive: over 0.15 €/kWh`. The **Target changed** trigger has the reason as a token.
+The Home Controller shows the price reason, for example `Normal`, `Lower: price spike 07:00-09:00`
+or `Expensive: over 0.15 €/kWh`. The **Target changed** trigger has the reason as a token.

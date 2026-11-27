@@ -21,13 +21,13 @@ Tomorrow shows **Prices not known yet** until tomorrow's prices arrive (see [Pri
   at, from the zone's rules and the known prices, with the occupancy, season and setpoints as
   they are now. It changes when they change.
 - **Eco-comfort** (shaded): the band between eco and comfort.
-- The strip under the graph marks the **price peaks** (orange) and the prices over **Expensive
-  above** (red, see [Prices](Prices)).
-- The headline: today the temperature and target now, tomorrow the eco time.
+- The strip under the graph marks the home's **lower** blocks (orange) and the prices over
+  **Expensive above** (red, see [Prices](Prices)).
+- The headline: today the temperature and target now, tomorrow the time in lower blocks.
 
 ## Home Controller
 
-- **Price** of each slot (left scale): **price peaks** in orange, prices over **Expensive above**
+- **Price** of each slot (left scale): the home's **lower** blocks in orange, prices over **Expensive above**
   in red.
 - **Outdoor** temperature (green, right scale): measured until now, then the
   [forecast](Home-Controller#outdoor-forecast) dashed, when it is on.

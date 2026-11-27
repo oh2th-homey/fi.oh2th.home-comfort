@@ -1,0 +1,33 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Plan"
+  },
+  "hint": {
+    "en": "The zone's level now in its price plan: lower or higher than comfort or eco by the learned offset, or at target."
+  },
+  "values": [
+    {
+      "id": "lower",
+      "title": {
+        "en": "Lower"
+      }
+    },
+    {
+      "id": "target",
+      "title": {
+        "en": "Target"
+      }
+    },
+    {
+      "id": "higher",
+      "title": {
+        "en": "Higher"
+      }
+    }
+  ],
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "./assets/capabilities/is_expensive.svg"
+}
