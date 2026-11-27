@@ -40,7 +40,24 @@ module.exports = class spaDevice extends waterDevice {
     return null;
   }
 
+  restTemperature() {
+    const rest = this.getSetting('rest_temperature');
+    return typeof rest === 'number' && Number.isFinite(rest) ? rest : null;
+  }
+
+  /**
+   * @description The filter cycles heat to the learned Filter heats to, until it is learned the Rest temperature.
+   */
+  filterTarget() {
+    return water.filterTargetFor(super.filterTarget(), this.restTemperature());
+  }
+
   async onSettings({ oldSettings, newSettings, changedKeys }) {
+    const rest = newSettings.rest_temperature;
+    const ready = this.getCapabilityValue('target_temperature');
+    if (!water.restFits({ rest, ready, max: newSettings.max_temperature })) {
+      throw new Error(this.homey.__('water.error.rest_range', { ready, max: newSettings.max_temperature }));
+    }
     const misfit = water.filterFits(this.filterCycles(newSettings), water.filterMinutes(newSettings));
     if (misfit === 'window1' || misfit === 'window2') throw new Error(this.homey.__('water.error.filter_window', { n: misfit.slice(-1) }));
     if (misfit) throw new Error(this.homey.__(`water.error.filter_${misfit}`));

@@ -119,6 +119,10 @@ form, a virtual device updated by a flow can pass it on. To change the choices l
   The Hot Tub has no Keep: between ready times its own controller holds the water with its filter
   cycles and frost protection.
 - **Maximum**: heating demand always stops here.
+- **Rest temperature** (Hot Tub): what the tub holds between ready times with its own filter
+  cycles, below the target temperature. **Heating demand stopped** gives it as a token, for the
+  flow that puts the tub to rest. Until **Filter heats to** is learned, the plan counts the filter
+  cycles heating to it.
 - **Ready time**: **Ready at** (the time of day you want the water ready, empty for none), **Ready
   ahead** (0–30 minutes: be ready this long before it, default 15), **Keep ready for**, the days
   of the week, **Hold before ready time** and **Ready by hand at most**. One-off ready times and
@@ -293,7 +297,8 @@ so on a day with a filter cycle before the ready time, heating starts later or n
   temperature** and the **Reason** as tokens. On a Hot Tub's **Heating demand started**, the
   **Target temperature** is what to heat to now: the target temperature, higher (up to Maximum)
   while pre-heating for a ready time, or what it stores heat to between ready times (at most the
-  target temperature).
+  target temperature). **Heating demand stopped** also gives the **Rest temperature** (a Water
+  Heater's Keep).
 - Trigger **Filter cycles planned** (Hot Tub), see [Filter cycles](#filter-cycles-hot-tub).
 - Triggers **Heating planned** (once per ready time, when the start of heating for it is known, at most a
   day ahead; the plan may still change with prices; a Hot Tub tells the start of its main heating, after any
@@ -326,8 +331,8 @@ A typical pair of flows for a hot tub:
   temperature to the **Target temperature** token (higher than the ready temperature while
   pre-heating in cheap hours).
 - **Heating demand stopped** → set the tub's heater mode to Rest, and its target temperature to
-  what you want between ready times, for example 30 °C. Its filter cycles then hold that, instead
-  of trying to reach the ready temperature on days without a ready time.
+  the **Rest temperature** token. Its filter cycles then hold that, instead of trying to reach the
+  ready temperature on days without a ready time.
 
 The tub's own thermostat measures in a different place than your sensor. If it stops a little
 early or late, add an offset to the token in the flow.

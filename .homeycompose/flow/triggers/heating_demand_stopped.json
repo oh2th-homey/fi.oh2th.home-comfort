@@ -22,6 +22,14 @@
       "example": 38
     },
     {
+      "name": "rest_temperature",
+      "type": "number",
+      "title": {
+        "en": "Rest temperature"
+      },
+      "example": 32
+    },
+    {
       "name": "reason",
       "type": "string",
       "title": {
