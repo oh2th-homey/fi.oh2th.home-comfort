@@ -782,7 +782,7 @@ module.exports = class controllerDevice extends mainDevice {
     const until = slots.reduce((last, slot) => (slot.price !== null ? slot.end : last), null);
     const stored = this.getStoreValue('homePlan');
     const key = `${settings.price_ceiling}|${settings.price_high}`;
-    if (stored && stored.until === until && stored.key === key && planner.current(stored.blocks, now)) return stored.blocks;
+    if (stored && stored.until === until && stored.key === key && !planner.lapsed(stored.blocks, now)) return stored.blocks;
     const previous = stored && stored.key === key ? (stored.blocks || []).filter((block) => block.end > now) : null;
     const blocks = planner.blocks(planner.keepRunning(previous, planner.plan({ slots, now, base: 0 }), now));
     await this.setStoreValue('homePlan', { until, key, blocks }).catch(this.error);

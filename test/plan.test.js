@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 
-const { plan, keepRunning, current, changes, runs, horizon, blocks, demandWeights, offset } = require('../lib/plan');
+const { plan, keepRunning, current, lapsed, changes, runs, horizon, blocks, demandWeights, offset } = require('../lib/plan');
 
 const Q = 15 * 60000;
 const T0 = Date.UTC(2026, 10, 20, 0);
@@ -106,6 +106,15 @@ test('keepRunning: the running block stays until it ends, a new spike goes lower
   const spikeNow = slots(flat(24), [firstHigher]);
   const urgent = keepRunning(before.slice(firstHigher), plan({ slots: spikeNow, now, base: 21 }), now);
   assert.strictEqual(current(urgent, now).reason.code, 'spike');
+});
+
+test('lapsed: only a plan that reaches past now without an entry for now', () => {
+  const entries = [{ time: T0, end: T0 + 4 * Q, level: 'lower' }, { time: T0 + 8 * Q, end: T0 + 12 * Q, level: 'higher' }];
+  assert.strictEqual(lapsed(entries, T0 + Q), false);
+  assert.strictEqual(lapsed(entries, T0 + 5 * Q), true);
+  assert.strictEqual(lapsed(entries, T0 + 12 * Q), false);
+  assert.strictEqual(lapsed([], T0), false);
+  assert.strictEqual(lapsed(undefined, T0), false);
 });
 
 test('current: the entry of the running quarter or null', () => {

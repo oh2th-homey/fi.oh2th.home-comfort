@@ -675,7 +675,7 @@ module.exports = class zoneDevice extends mainDevice {
     let cause = null;
     if (!stored || stored.key !== key) cause = 'facts';
     else if (stored.until !== until) cause = 'prices';
-    else if (!planner.current(stored.blocks, ms)) cause = 'ended';
+    else if (planner.lapsed(stored.blocks, ms)) cause = 'ended';
     else if (points && moved()) cause = 'forecast';
     if (!cause) return stored.blocks;
 
