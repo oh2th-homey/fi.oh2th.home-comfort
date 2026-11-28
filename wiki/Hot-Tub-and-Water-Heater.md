@@ -210,7 +210,11 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    Heat made on a cheap night loses only a few per cent a day, so a much cheaper night before the
    bath day is used, and on the bath day so are cheap hours during the day. Pre-heating may go
    above the target temperature, up to Maximum, when the price makes it worth it. Pre-heating is
-   silent: **Heating started for a ready time** runs when the main heating starts.
+   silent: **Heating started for a ready time** runs when the main heating starts. The main heating is
+   the last heating before the ready time, when it ends within **Hold before** of it. Heating that ends
+   earlier, for example from morning to mid-afternoon for an evening bath, is pre-heating; when the
+   water then only cools to the target temperature, nothing heats near the ready time and only
+   **Ready reached** runs (as the hold starts).
 4. **Storing heat** (Hot Tub): between ready times, and while the prices of the next main heating
    aren't known yet, it may heat on a cheap night, at most to the target temperature, so that its filter
    cycles need less heating at dearer prices later. Only on prices already known, only when it

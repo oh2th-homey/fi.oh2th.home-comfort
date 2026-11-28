@@ -361,7 +361,7 @@ test('heatingNews: planned once up to a day ahead, started once when heating for
   assert.strictEqual(water.heatingNews(now, { ...waiting, skip: true }, {}), null);
   // Held by the price ceiling: no plan yet, a tub's main start would only be the latest safe start.
   assert.strictEqual(water.heatingNews(now, { ...waiting, nextStart: null, mainStart: 15 * H, plan: null, reason: { code: 'over_ceiling' } }, {}), null);
-  // The main heating (from the latest start) is told; pre-heating in cheap hours before it is silent.
+  // The main heating (the last run, ending in the hold before ready) is told; pre-heating before it is silent.
   const heating = { use, demand: true, safe: true, nextStart: now, skip: false, reason: { code: 'heating' } };
   assert.strictEqual(water.heatingNews(now, heating, { planned: use.start }), 'started');
   assert.strictEqual(water.heatingNews(now, { ...heating, safe: false }, { planned: use.start }), null);
@@ -910,15 +910,57 @@ test('heatingNews: a tub tells its main heating, after any pre-heating before it
   assert.strictEqual(water.heatingNews(6 * H, { ...ahead, nextStart: null, mainStart: null }, {}), null);
 });
 
-test('mainHeating: the run of planned heating that reaches the latest start', () => {
+test('mainHeating: the last run of planned heating before ready, pre-heating before it', () => {
   const quarters = Array.from({ length: 12 }, (_, i) => ({ start: i * Q, price: 0.1 }));
   const heat = [true, true, false, false, false, false, true, true, true, false, false, false];
-  // Latest start inside the run 6–8: it starts at 6.
-  assert.deepStrictEqual(water.mainHeating({ heat }, quarters, 7 * Q), { mainStart: 6 * Q, mainEnd: 9 * Q });
-  // Latest start before it: the first run from there.
-  assert.deepStrictEqual(water.mainHeating({ heat }, quarters, 3 * Q), { mainStart: 6 * Q, mainEnd: 9 * Q });
-  // Nothing after the latest start: no main heating.
-  assert.deepStrictEqual(water.mainHeating({ heat }, quarters, 10 * Q), { mainStart: null, mainEnd: null });
+  // Ready by 10: the run 6-8 is the main heating, 0-1 pre-heating.
+  assert.deepStrictEqual(water.mainHeating({ heat }, quarters, 7 * Q, 10 * Q), { mainStart: 6 * Q, mainEnd: 9 * Q });
+  // Also when the latest start is earlier (cold water): a run done hours ahead of ready isn't the main heating.
+  assert.deepStrictEqual(water.mainHeating({ heat }, quarters, 1 * Q, 10 * Q), { mainStart: 6 * Q, mainEnd: 9 * Q });
+  // Ready by 7: the run that reaches it, cut at ready.
+  assert.deepStrictEqual(water.mainHeating({ heat }, quarters, 6 * Q, 7 * Q), { mainStart: 6 * Q, mainEnd: 7 * Q });
+  // A run that ends hours before ready (pre-heated, cooling towards it) isn't the main heating either.
+  assert.deepStrictEqual(water.mainHeating({ heat: [true, true, false, false, false, false, false, false] }, quarters.slice(0, 8), 0, 8 * Q, 4 * Q), { mainStart: null, mainEnd: null });
+  assert.deepStrictEqual(water.mainHeating({ heat }, quarters, 1 * Q, 10 * Q, 8 * Q), { mainStart: 6 * Q, mainEnd: 9 * Q });
+  // Holding during the use (after ready by) isn't the main heating.
+  assert.deepStrictEqual(water.mainHeating({ heat: [false, false, true, true] }, quarters.slice(0, 4), 0, 2 * Q), { mainStart: null, mainEnd: null });
+  // No plan: the latest start.
+  assert.deepStrictEqual(water.mainHeating(null, quarters, 5 * Q, 10 * Q), { mainStart: 5 * Q, mainEnd: null });
+});
+
+test('decide: a tub heated hours ahead of ready is pre-heating; only heating that ends in the hold is told', () => {
+  // A cold tub (25 °C) at 05:15, bath 18:00, cheap until 13:00. Stepped quarter by quarter with the plan's heating.
+  const day = midnight(TZ, '2026-11-28');
+  const tub = { keep: null, ready: 37, max: 40, powerW: 3000, model: { heatRate: 1.7, loss: 0.0088, heatHours: 30, idleHours: 200 }, outdoor: -5, useList: [{ start: day + 18 * H, end: day + 19.5 * H }], usePriceSkips: false };
+  const run = (afternoon) => {
+    const quarters = Array.from({ length: 96 }, (_, i) => {
+      const start = day + 5.25 * H + i * Q;
+      const h = (start - day) / H;
+      return { start, price: h < 13 ? 0.05 : afternoon(h) };
+    });
+    let t = 25;
+    let heatingNow = false;
+    const told = {};
+    const news = [];
+    for (let now = day + 5.25 * H; now < day + 18 * H; now += Q) {
+      const r = water.decide({ ...tub, now, temperature: t, heatingNow, quarters: quarters.filter((q) => q.start >= now) });
+      const said = water.heatingNews(now, r, told);
+      if (said) {
+        told[said] = r.use.start;
+        news.push([said, (now - day) / H]);
+      }
+      if (now === day + 5.25 * H) assert.strictEqual(water.state(r, now), 'preheating');
+      heatingNow = r.demand;
+      t += (r.demand ? 1.7 - 0.0088 * (t + 5) : -0.0088 * (t + 5)) / 4;
+    }
+    return news;
+  };
+  // Heated through to mid-afternoon and left to cool to ready: no heating ends in the hold, nothing is told.
+  assert.deepStrictEqual(run(() => 0.2), []);
+  // Cheap again 16-18: a top-up in the hold is the main heating, planned once pre-heating stops, then started.
+  const late = run((h) => (h < 16 ? 0.3 : 0.05));
+  assert.deepStrictEqual(late.map(([said]) => said), ['planned', 'started']);
+  assert.ok(late[0][1] <= 13.25 && late[1][1] >= 15.5, JSON.stringify(late));
 });
 
 test('inUse: during a use and 30 minutes after it, not before', () => {
