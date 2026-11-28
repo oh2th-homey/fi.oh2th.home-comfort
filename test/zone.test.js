@@ -21,7 +21,8 @@ test('facts pick comfort or eco', () => {
   assert.deepStrictEqual([decide({ occupancy: 'away' }).aim, decide({ occupancy: 'away' }).target], ['eco', 19]);
   const expensive = decide({ expensive: true });
   assert.deepStrictEqual([expensive.aim, expensive.target, expensive.priceDriven], ['eco', 19, true]);
-  assert.strictEqual(decide({ occupancy: 'away' }).priceDriven, false);
+  // Eco follows the plan too.
+  assert.strictEqual(decide({ occupancy: 'away' }).priceDriven, true);
   assert.strictEqual(decide({}, { occupancyRule: 'always_eco' }).aim, 'eco');
 });
 
@@ -43,9 +44,11 @@ test('off: zone off, master off, season off, cooling without cooling', () => {
   }
 });
 
-test('long absence: eco like away, not price driven', () => {
+test('long absence: eco like away, the plan around eco', () => {
   const d = decide({ longAbsence: true, expensive: true });
-  assert.deepStrictEqual([d.action, d.aim, d.target, d.priceDriven, d.reasons.at(-1).code], ['heat', 'eco', 19, false, 'long_absence']);
+  assert.deepStrictEqual([d.action, d.aim, d.target, d.priceDriven, d.reasons.at(-1).code], ['heat', 'eco', 19, true, 'long_absence']);
+  const lower = decide({ longAbsence: true }, { plan: { level: 'lower', reason: { code: 'spike', args: {} } } });
+  assert.deepStrictEqual([lower.target, lower.base, lower.reasons.map((r) => r.code)], [18.5, 19, ['long_absence', 'plan_spike']]);
 });
 
 test('no floor: eco is the eco setpoint, never warmer than comfort', () => {
@@ -94,16 +97,30 @@ test('occupancy rule always comfort: comfort when away, price still applies', ()
   assert.strictEqual(decide({ occupancy: 'away', expensive: true }, { occupancyRule: 'always_comfort' }).aim, 'eco');
 });
 
-test('price use per zone and off when expensive', () => {
-  assert.strictEqual(decide({ expensive: true, season: 'cooling' }).aim, 'eco');
-  assert.strictEqual(decide({ expensive: true }, { pricePeak: 'ignore' }).aim, 'comfort');
-  const offExpensive = decide({ expensive: true }, { pricePeak: 'off' });
-  assert.deepStrictEqual([offExpensive.action, offExpensive.offCause, offExpensive.priceDriven], ['off', 'expensive_off', true]);
-  // Over the home's Expensive level: a zone allowing comfort keeps it, unless the price model finds a peak too.
-  const level = { expensive: true, priceLevel: 'expensive', peak: false, season: 'cooling' };
-  assert.strictEqual(decide(level, { priceExpensive: 'comfort' }).aim, 'comfort');
-  assert.strictEqual(decide(level, { priceExpensive: 'peak' }).aim, 'eco');
-  assert.strictEqual(decide({ ...level, peak: true }, { priceExpensive: 'comfort' }).aim, 'eco');
+test('the plan sets the level around the base: lower, target or higher by N', () => {
+  const plan = (level, code = 'spike') => ({ plan: { level, reason: { code, args: { from: 1, to: 2 } } } });
+  const lower = decide({}, plan('lower'));
+  assert.deepStrictEqual([lower.aim, lower.target, lower.level, lower.base, lower.limit, lower.pricePeak, lower.eco], ['comfort', 20.5, 'lower', 21, { low: 20, high: 22 }, true, false]);
+  // The plan's reason replaces the presence reason.
+  assert.deepStrictEqual(
+    lower.reasons.map((r) => r.code),
+    ['plan_spike']
+  );
+  const higher = decide({}, { ...plan('higher', 'store'), n: 0.75 });
+  assert.deepStrictEqual([higher.target, higher.reasons.map((r) => r.code)], [21.75, ['plan_store']]);
+  const target = decide({ expensive: true }, plan('target', 'target'));
+  assert.deepStrictEqual([target.aim, target.target, target.reasons.map((r) => r.code)], ['comfort', 21, ['present']]);
+  // Away: around eco, the presence reason stays.
+  const away = decide({ occupancy: 'away' }, plan('higher', 'cheaper'));
+  assert.deepStrictEqual([away.target, away.reasons.map((r) => r.code)], [19.5, ['away', 'plan_cheaper']]);
+  // Cooling: lower is warmer.
+  assert.strictEqual(decide({ season: 'cooling' }, plan('lower')).target, 24.5);
+  // Overrides: window, boost, manual and off ignore the plan.
+  assert.strictEqual(decide({}, { ...plan('lower'), windowOpen: true }).level, null);
+  assert.strictEqual(decide({}, { ...plan('lower'), boostUntil: NOW + 60000 }).target, 22);
+  // Without a plan for now the fallback: eco at a price peak.
+  const fallback = decide({ expensive: true });
+  assert.deepStrictEqual([fallback.aim, fallback.target, fallback.level, fallback.pricePeak], ['eco', 19, null, true]);
 });
 
 test('boost until a time, then normal; not in manual or off', () => {
@@ -131,6 +148,23 @@ test('setpoint rounds toward the inside of the band', () => {
   assert.strictEqual(pipeline.setpoint(decide({ occupancy: 'away' }, { heat: 21.5, eco: 19.5 }), step1).value, 20);
   // Cooling comfort 23.5 is the bottom of [23.5, 25.5]: round up.
   assert.strictEqual(pipeline.setpoint(decide({ season: 'cooling' }, { cool: 23.5, ecoCool: 25.5 }), step1).value, 24);
+});
+
+test('setpoint: a planned level rounds toward its base, inside base +- 1', () => {
+  const plan = (level, n = 0.5) => ({ plan: { level, reason: { code: 'spike', args: {} } }, n });
+  const half = { min: 5, max: 30, step: 0.5 };
+  assert.strictEqual(pipeline.setpoint(decide({}, plan('lower')), half).value, 20.5);
+  // Above comfort in a higher block, outside the comfort-eco band.
+  assert.strictEqual(pipeline.setpoint(decide({}, plan('higher')), half).value, 21.5);
+  const whole = { min: 5, max: 30, step: 1 };
+  // Toward the base: 20.25 up to 21 (the offset is lost on a whole-degree thermostat), 21.75 down to 21.
+  assert.strictEqual(pipeline.setpoint(decide({}, plan('lower', 0.75)), whole).value, 21);
+  assert.strictEqual(pipeline.setpoint(decide({}, plan('higher', 0.75)), whole).value, 21);
+  assert.strictEqual(pipeline.setpoint(decide({}, plan('lower', 1)), whole).value, 20);
+  // Never past the hard limit.
+  assert.strictEqual(pipeline.setpoint(decide({}, plan('higher', 3)), half).value, 22);
+  // Cooling: lower is warmer, rounded down toward the base.
+  assert.strictEqual(pipeline.setpoint(decide({ season: 'cooling' }, plan('lower', 0.75)), whole).value, 24);
 });
 
 test('setpoint: no step in band protects comfort', () => {
@@ -279,7 +313,6 @@ test('long absence: an A/C with eco fan heats at eco and runs fan only while the
 
 test('a price peak replaces the presence reason; fan gets a device note', () => {
   assert.deepStrictEqual(decide({ expensive: true }).reasons.map((r) => r.code), ['expensive']);
-  assert.deepStrictEqual(decide({ expensive: true }, { pricePeak: 'off' }).reasons.map((r) => r.code), ['expensive_off']);
   const ac = { control: 'ac', ecoMode: 'fan', seasonOffMode: 'fan', modes: ['heat', 'cool', 'fan', 'off'], min: 10, max: 30, step: 1 };
   assert.deepStrictEqual(pipeline.memberPlan(decide({ occupancy: 'away' }), ac).reasons.map((r) => r.code), ['fan']);
   assert.deepStrictEqual(pipeline.memberPlan(decide({ season: 'off' }), ac).reasons.map((r) => r.code), ['fan']);

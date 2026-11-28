@@ -131,64 +131,19 @@
   {
     "type": "group",
     "label": {
-      "en": "Prices"
+      "en": "Plan"
     },
     "children": [
       {
-        "id": "price_peak",
-        "type": "dropdown",
+        "id": "plan_learned",
+        "type": "label",
         "label": {
-          "en": "At price peaks"
+          "en": "Learned"
         },
-        "value": "eco",
+        "value": "-",
         "hint": {
-          "en": "Eco: the eco setpoint. Off: the zone's devices are switched off. Ignore: prices do not change this zone."
-        },
-        "values": [
-          {
-            "id": "eco",
-            "label": {
-              "en": "Eco"
-            }
-          },
-          {
-            "id": "off",
-            "label": {
-              "en": "Off"
-            }
-          },
-          {
-            "id": "ignore",
-            "label": {
-              "en": "Ignore"
-            }
-          }
-        ]
-      },
-      {
-        "id": "price_expensive",
-        "type": "dropdown",
-        "label": {
-          "en": "At Expensive level"
-        },
-        "value": "peak",
-        "hint": {
-          "en": "Over Expensive above (Home Controller). As at price peaks: the setting above applies. Allow comfort: the zone stays at comfort (e.g. an A/C), unless the price model finds a peak too."
-        },
-        "values": [
-          {
-            "id": "peak",
-            "label": {
-              "en": "As at price peaks"
-            }
-          },
-          {
-            "id": "comfort",
-            "label": {
-              "en": "Allow comfort"
-            }
-          }
-        ]
+          "en": "The offset around comfort or eco, the price window and the dead band this zone has learned, and a step on trial."
+        }
       }
     ]
   },

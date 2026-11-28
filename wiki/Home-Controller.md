@@ -11,7 +11,8 @@ The controller holds what all zones share. You can add only one.
   nothing cools. To stop
   all heating and cooling, set the season to Off.
 - **Price now**, in the currency set in the settings (default €).
-- **Expensive now**: on during a price peak, or over **Expensive above**.
+- **Expensive now**: on during a lower block of the home's price plan (a price spike, or over
+  **Expensive above**). See [Heat on the best prices](How-to#heat-on-the-best-prices).
 - **Price level**: Normal, High (over **High above**) or Expensive (over **Expensive above**).
 - **Prices until**: the end of the last known price.
 - **Outdoor temperature**, from the sensor you picked. Zones with an outdoor limit use it. To pick
@@ -30,7 +31,7 @@ The controller holds what all zones share. You can add only one.
 - [Graphs](Graphs) of today and tomorrow: the prices and the outdoor temperature.
 - **Reason**: in Automatic first the season and why (`Heating: outdoor mean 7.2 °C`), then why the
   price is expensive or not, in one phrase, the strongest first: `Expensive:
-  over 0.15 €/kWh` (over Expensive above), `Price peak: over 0.27 €/kWh`, `High: over 0.10 €/kWh`
+  over 0.15 €/kWh` (over Expensive above), `Lower: price spike 07:00-09:00`, `High: over 0.10 €/kWh`
   or `Normal`.
 
 ### Other heating meters
@@ -45,8 +46,8 @@ The app only reads these meters; it never switches them.
 
 ## Settings
 
-- **Currency** (follows the Power by the Hour price device), **Price model**, **High above** and **Expensive above** (the home's price levels),
-  **Minimum price difference** and the **Percentage above average** for the Above average model. See [Save on price peaks](How-to#save-on-price-peaks).
+- **Currency** (follows the Power by the Hour price device), **High above** and **Expensive above** (the home's price levels).
+  See [Heat on the best prices](How-to#heat-on-the-best-prices).
 - **Check tomorrow's prices at** (default 16:00): the time of the daily check that fires
   **Prices missing for tomorrow**.
 - **Away until**: the last day away. See

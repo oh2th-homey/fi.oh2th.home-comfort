@@ -26,4 +26,4 @@ If Power by the Hour is not installed, is older than version 9 or is not running
 keeps the prices it already has and its **Reason** says why no new ones arrive. The controller
 fires **Prices missing for tomorrow** at its check time when tomorrow's prices are not complete.
 
-To choose what counts as a price peak, see [Save on price peaks](How-to#save-on-price-peaks).
+How the zones use the prices: [Heat on the best prices](How-to#heat-on-the-best-prices).

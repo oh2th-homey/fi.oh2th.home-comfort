@@ -12,6 +12,7 @@
     "enum_zone_mode",
     "power_boost",
     "is_eco",
+    "enum_plan_level",
     "text_reason",
     "alarm_problem"
   ],

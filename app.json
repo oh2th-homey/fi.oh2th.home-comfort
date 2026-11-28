@@ -2125,37 +2125,6 @@
               }
             },
             {
-              "id": "price_model",
-              "type": "dropdown",
-              "label": {
-                "en": "Price model"
-              },
-              "value": "rate_is_highest",
-              "hint": {
-                "en": "When the price counts as expensive. Rate is highest: short local price peaks (needs 15-minute prices; with hourly prices Above average is used). Above average: see the Above average group. Off: occupancy alone decides."
-              },
-              "values": [
-                {
-                  "id": "rate_is_highest",
-                  "label": {
-                    "en": "Rate is highest"
-                  }
-                },
-                {
-                  "id": "above_average",
-                  "label": {
-                    "en": "Above average"
-                  }
-                },
-                {
-                  "id": "off",
-                  "label": {
-                    "en": "Off"
-                  }
-                }
-              ]
-            },
-            {
               "id": "price_high",
               "type": "number",
               "label": {
@@ -2186,24 +2155,7 @@
                 "en": "per kWh"
               },
               "hint": {
-                "en": "Expensive level for the whole home, 0 for none. Above it the price is always expensive, whatever the model: Price level is Expensive, zones follow their peak rule, and hot tubs and water heaters don't heat at all (not even to hold Keep), except a water heater's night block."
-              }
-            },
-            {
-              "id": "price_min_delta",
-              "type": "number",
-              "label": {
-                "en": "Minimum price difference"
-              },
-              "value": 0.01,
-              "min": 0,
-              "max": 1,
-              "step": 0.001,
-              "units": {
-                "en": "per kWh"
-              },
-              "hint": {
-                "en": "Both models: a price must be at least this much above the median or average to count as expensive, so cheap and flat days are not flagged."
+                "en": "Expensive level for the whole home, 0 for none. Above it the price is always expensive: Price level is Expensive, the zones plan lower, and hot tubs and water heaters don't heat at all (not even to hold Keep), except a water heater's night block."
               }
             },
             {
@@ -2215,31 +2167,6 @@
               "value": "16:00",
               "hint": {
                 "en": "Local time (HH:mm) of the daily check. The trigger Prices missing for tomorrow runs when tomorrow's prices are still missing or partial."
-              }
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "Above average model"
-          },
-          "children": [
-            {
-              "id": "price_above_average_pct",
-              "type": "number",
-              "label": {
-                "en": "Percentage above average"
-              },
-              "value": 30,
-              "min": 0,
-              "max": 500,
-              "step": 1,
-              "units": {
-                "en": "%"
-              },
-              "hint": {
-                "en": "An expensive quarter is more than this above today's average."
               }
             }
           ]
@@ -3525,6 +3452,7 @@
         "enum_zone_mode",
         "power_boost",
         "is_eco",
+        "enum_plan_level",
         "text_reason",
         "alarm_problem"
       ],
@@ -3732,64 +3660,19 @@
         {
           "type": "group",
           "label": {
-            "en": "Prices"
+            "en": "Plan"
           },
           "children": [
             {
-              "id": "price_peak",
-              "type": "dropdown",
+              "id": "plan_learned",
+              "type": "label",
               "label": {
-                "en": "At price peaks"
+                "en": "Learned"
               },
-              "value": "eco",
+              "value": "-",
               "hint": {
-                "en": "Eco: the eco setpoint. Off: the zone's devices are switched off. Ignore: prices do not change this zone."
-              },
-              "values": [
-                {
-                  "id": "eco",
-                  "label": {
-                    "en": "Eco"
-                  }
-                },
-                {
-                  "id": "off",
-                  "label": {
-                    "en": "Off"
-                  }
-                },
-                {
-                  "id": "ignore",
-                  "label": {
-                    "en": "Ignore"
-                  }
-                }
-              ]
-            },
-            {
-              "id": "price_expensive",
-              "type": "dropdown",
-              "label": {
-                "en": "At Expensive level"
-              },
-              "value": "peak",
-              "hint": {
-                "en": "Over Expensive above (Home Controller). As at price peaks: the setting above applies. Allow comfort: the zone stays at comfort (e.g. an A/C), unless the price model finds a peak too."
-              },
-              "values": [
-                {
-                  "id": "peak",
-                  "label": {
-                    "en": "As at price peaks"
-                  }
-                },
-                {
-                  "id": "comfort",
-                  "label": {
-                    "en": "Allow comfort"
-                  }
-                }
-              ]
+                "en": "The offset around comfort or eco, the price window and the dead band this zone has learned, and a step on trial."
+              }
             }
           ]
         },
@@ -3916,13 +3799,46 @@
       "uiComponent": "picker",
       "icon": "./assets/capabilities/enum_occupancy.svg"
     },
+    "enum_plan_level": {
+      "type": "enum",
+      "title": {
+        "en": "Plan"
+      },
+      "hint": {
+        "en": "The zone's level now in its price plan: lower or higher than comfort or eco by the learned offset, or at target."
+      },
+      "values": [
+        {
+          "id": "lower",
+          "title": {
+            "en": "Lower"
+          }
+        },
+        {
+          "id": "target",
+          "title": {
+            "en": "Target"
+          }
+        },
+        {
+          "id": "higher",
+          "title": {
+            "en": "Higher"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "./assets/capabilities/is_expensive.svg"
+    },
     "enum_price_level": {
       "type": "enum",
       "title": {
         "en": "Price level"
       },
       "hint": {
-        "en": "The price now against the home's levels: High above (a warning, heating as planned) and Expensive above (zones to eco, hot tubs and water heaters don't heat)."
+        "en": "The price now against the home's levels: High above (a warning, heating as planned) and Expensive above (zones lower, hot tubs and water heaters don't heat)."
       },
       "values": [
         {
@@ -4118,7 +4034,7 @@
         "en": "Expensive now"
       },
       "hint": {
-        "en": "The current price is expensive by the chosen price model."
+        "en": "On during a lower block of the home's price plan: a price spike, or over Expensive above."
       },
       "getable": true,
       "setable": false,
