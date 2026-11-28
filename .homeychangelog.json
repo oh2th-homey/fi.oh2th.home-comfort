@@ -103,5 +103,8 @@
   },
   "2.11.1": {
     "en": "FIX: Hot Tub heating that is done hours before the ready time no longer sends Heating started, and Heating planned waits until the price allows a plan."
+  },
+  "2.12.0": {
+    "en": "NEW: Zones plan their heating in cheaper and pricier blocks from day-ahead prices, warming a little ahead of price peaks and easing off during them."
   }
 }
