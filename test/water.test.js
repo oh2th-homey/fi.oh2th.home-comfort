@@ -359,6 +359,8 @@ test('heatingNews: planned once up to a day ahead, started once when heating for
   assert.strictEqual(water.heatingNews(now, { ...waiting, nextStart: now + 25 * H }, {}), null);
   assert.strictEqual(water.heatingNews(now, { ...waiting, nextStart: null }, {}), null);
   assert.strictEqual(water.heatingNews(now, { ...waiting, skip: true }, {}), null);
+  // Held by the price ceiling: no plan yet, a tub's main start would only be the latest safe start.
+  assert.strictEqual(water.heatingNews(now, { ...waiting, nextStart: null, mainStart: 15 * H, plan: null, reason: { code: 'over_ceiling' } }, {}), null);
   // The main heating (from the latest start) is told; pre-heating in cheap hours before it is silent.
   const heating = { use, demand: true, safe: true, nextStart: now, skip: false, reason: { code: 'heating' } };
   assert.strictEqual(water.heatingNews(now, heating, { planned: use.start }), 'started');

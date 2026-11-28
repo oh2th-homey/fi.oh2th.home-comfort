@@ -304,7 +304,7 @@ so on a day with a filter cycle before the ready time, heating starts later or n
 - Trigger **Filter cycles planned** (Hot Tub), see [Filter cycles](#filter-cycles-hot-tub).
 - Triggers **Heating planned** (once per ready time, when the start of heating for it is known, at most a
   day ahead; the plan may still change with prices; a Hot Tub tells the start of its main heating, after any
-  pre-heating in cheap hours before it) and **Heating started for a ready time** (once per
+  pre-heating in cheap hours before it; not while the price is over the ceiling, when nothing is planned) and **Heating started for a ready time** (once per
   ready time, when the main heating for it starts, also after **Heating ready** was turned on by hand;
   not for pre-heating in cheap hours, nor when it heats again after the water was ready). Use
   **Heating started for a ready time**, not **Heating demand started**, for messages and indicator
