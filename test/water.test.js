@@ -725,6 +725,45 @@ test('announcedDemand: a tub heating demand stays on from ready reached in the h
   assert.strictEqual(water.announcedDemand({ demand: false, reason: { code: 'waiting' } }), false);
 });
 
+test('decide: in the hold before a use the plan still heats on above ready in cheap quarters, then the hold takes over', () => {
+  const day = midnight(TZ, '2026-11-13');
+  // Cheap 16:00-18:00, dear from the use on.
+  const values = Array.from({ length: 96 * 2 }, (_, i) => (i % 96 >= 64 && i % 96 < 72 ? 0.02 : 0.3));
+  const prices = (now) => water.quarterPrices(values, day, 15, now, 36 * H);
+  const useList = [{ start: day + 18 * H, end: day + 20 * H }];
+  const tub = { ...base, keep: null, useList, outdoor: 0, usePriceSkips: false, heatingNow: true };
+  const at = (hours, temperature, reachedFor = null, quarters = prices(day + hours * H), heatingNow = true) => water.decide({ ...tub, now: day + hours * H, temperature, quarters, reachedFor, heatingNow });
+  // Ready reached at 17:15: the plan heats on to store heat for the use, the hold stays latched.
+  const reached = at(17.25, 38);
+  assert.strictEqual(reached.demand, true);
+  assert.strictEqual(reached.reason.code, 'heating');
+  assert.strictEqual(reached.reachedFor, useList[0].start);
+  assert.ok(water.heatTarget(reached, 38, 40) > 38);
+  assert.strictEqual(water.announcedDemand(reached), true);
+  // The plan done: held.
+  const done = at(17.75, 39, reached.reachedFor);
+  assert.strictEqual(done.demand, false);
+  assert.strictEqual(done.reason.code, 'ready_hold');
+  assert.strictEqual(water.announcedDemand(done), true);
+  // A plan that doesn't heat (no cheaper quarters, heater off): the hold alone.
+  const flat = at(17.25, 38, null, water.quarterPrices(Array(192).fill(0.3), day, 15, day + 17.25 * H, 36 * H), false);
+  assert.strictEqual(flat.demand, false);
+  assert.strictEqual(flat.reason.code, 'ready_hold');
+  // In use: the band only.
+  assert.strictEqual(at(18.5, 38, reached.reachedFor).reason.code, 'in_use');
+});
+
+test('retarget: a new target is announced while the demand stays on, at once into a hold', () => {
+  assert.strictEqual(water.retarget(37.8, 37.6, false), false);
+  assert.strictEqual(water.retarget(37.8, 37.3, false), true);
+  assert.strictEqual(water.retarget(37.8, 37, true), true);
+  assert.strictEqual(water.retarget(37.4, 37, true), true);
+  assert.strictEqual(water.retarget(37, 37, true), false);
+  assert.strictEqual(water.retarget(null, 37, true), false);
+  assert.strictEqual(water.holding({ reason: { code: 'in_use_heat' } }), true);
+  assert.strictEqual(water.holding({ reason: { code: 'heating' } }), false);
+});
+
 test('decide: a water heater (hold off) is just ready: no heating to hold ready before or during the use', () => {
   const day = midnight(TZ, '2026-11-13');
   const useList = [{ start: day + 18 * H, end: day + 20 * H }];

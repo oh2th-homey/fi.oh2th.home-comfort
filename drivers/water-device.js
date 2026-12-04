@@ -1048,10 +1048,11 @@ module.exports = class waterDevice extends mainDevice {
       await this.setValue('text_reason', reason);
       // A tub heats to what the plan heats to in cheap hours (also above ready); a water heater to its own thermostat.
       const heatTo = this.heatsToFull() ? ready : water.heatTarget(result, ready, settings.max_temperature);
-      await this.setDemand(water.announcedDemand(result), reason, heatTo, result.demand);
+      await this.setDemand(water.announcedDemand(result), reason, heatTo, result.demand, water.holding(result));
       await this.announceHeating(now, result);
       await this.announceHeld(result, controller);
-      await this.setValue(READY, READY_CODES.includes(result.reason.code));
+      // Once ready is reached for the use it stays ready, also while the plan heats on above it in the hold.
+      await this.setValue(READY, READY_CODES.includes(result.reason.code) || (!!result.use && result.reachedFor === result.use.start));
       await this.announceReady(result);
       await this.checkProblem(now, result);
       await this.pruneUses(now);
@@ -1113,13 +1114,28 @@ module.exports = class waterDevice extends mainDevice {
    * the demand last announced, not with on/off: Homey has already set on/off when it was turned by hand.
    * @param {number} [target] The Target temperature token: what to heat to (default the ready temperature)
    * @param {boolean} [heating] The demand decided, when it differs from the one announced (a tub's hold)
+   * @param {boolean} [held] Ready is held (lib/water.js holding): a new target is announced at once
    */
-  async setDemand(value, reason, target = this.readyTemperature(), heating = value) {
+  async setDemand(value, reason, target = this.readyTemperature(), heating = value, held = false) {
     const demand = value === true;
     if (this.getStoreValue('heating') !== (heating === true)) await this.setStoreValue('heating', heating === true).catch(this.error);
     await this.setValue(DEMAND, demand);
-    if (demand === this.demanded()) return;
+    const to = Number(target) || 0;
+    if (demand === this.demanded()) {
+      // Still on: a new target is announced again (lib/water.js retarget), so the heater's own thermostat follows.
+      if (!demand) return;
+      const announced = this.getStoreValue('demandTarget');
+      if (typeof announced !== 'number') {
+        await this.setStoreValue('demandTarget', to).catch(this.error);
+        return;
+      }
+      if (this.initializing || !water.retarget(announced, to, held)) return;
+      await this.setStoreValue('demandTarget', to).catch(this.error);
+      await this.triggerFlow('heating_demand_started', { target_temperature: to, reason });
+      return;
+    }
     await this.setStoreValue('demand', demand).catch(this.error);
+    await this.setStoreValue('demandTarget', demand ? to : null).catch(this.error);
     // Mode Off leaves the heater to its own controls.
     if (this.mode() !== 'off') await this.writeHeaterSwitch(demand);
     if (this.initializing) return;
