@@ -202,7 +202,9 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    Otherwise a Water Heater below Keep heats.
 2. **From the ready time** it holds the target temperature for **Keep ready for**. Ready reached
    within **Hold before ready time** of it is held too, so the water doesn't cool again before
-   you need it.
+   you need it. A Hot Tub's heating demand stays on through the whole hold, so the tub's own
+   thermostat keeps the target temperature and **Heating demand stopped** (back to rest) runs only
+   when the hold ends.
 3. **Before a ready time** it picks the cheapest quarters, counting the heat lost while waiting. Until
    it has learned the heating curve (about a day or two of heating and waiting), it heats only
    just in time instead of ahead. A Hot Tub pre-heats (heats before its latest start) on any day,
@@ -304,7 +306,8 @@ so on a day with a filter cycle before the ready time, heating starts later or n
   **Target temperature** is what to heat to now: the target temperature, higher (up to Maximum)
   while pre-heating for a ready time, or what it stores heat to between ready times (at most the
   target temperature). **Heating demand stopped** also gives the **Rest temperature** (a Water
-  Heater's Keep).
+  Heater's Keep). On a Hot Tub it doesn't run while ready is held: once the water is ready shortly
+  before a ready time, the demand stays on until **Keep ready for** ends.
 - Trigger **Filter cycles planned** (Hot Tub), see [Filter cycles](#filter-cycles-hot-tub).
 - Triggers **Heating planned** (once per ready time, when the start of heating for it is known, at most a
   day ahead; the plan may still change with prices; a Hot Tub tells the start of its main heating, after any

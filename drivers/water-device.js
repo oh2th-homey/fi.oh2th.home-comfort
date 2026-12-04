@@ -195,6 +195,15 @@ module.exports = class waterDevice extends mainDevice {
   }
 
   /**
+   * @description The heating demand last decided: like demanded(), except through a tub's hold, where the announced
+   * demand stays on (lib/water.js announcedDemand) and this is the band that tops ready up.
+   */
+  heatingDecided() {
+    const heating = this.getStoreValue('heating');
+    return typeof heating === 'boolean' ? heating : this.demanded();
+  }
+
+  /**
    * @description Heating ready: off ends the use being held now; on is ready now, held until turned off.
    */
   async onCapability_HEATING_READY(value) {
@@ -967,7 +976,7 @@ module.exports = class waterDevice extends mainDevice {
         // Heat: holds the target temperature, whatever the price. Off: no demand.
         let held = { demand: false, reason: { code: 'mode_off', args: {} } };
         if (mode === 'heat') {
-          held = water.holdTarget({ temperature: this.planTemperature(now), ready: this.readyTemperature(), max: settings.max_temperature, heatingNow: this.demanded() });
+          held = water.holdTarget({ temperature: this.planTemperature(now), ready: this.readyTemperature(), max: settings.max_temperature, heatingNow: this.heatingDecided() });
         }
         const reason = this.reasonText(held.reason);
         this.graphPlan = [];
@@ -1003,7 +1012,7 @@ module.exports = class waterDevice extends mainDevice {
         priceLimit: this.readyPriceLimit(controller),
         usePriceSkips: this.usePriceSkips(),
         timeZone: this.homey.clock.getTimezone(),
-        heatingNow: this.demanded(),
+        heatingNow: this.heatingDecided(),
         holdBefore: settings.hold_before,
         readyAhead: settings.ready_ahead,
         reachedFor: this.getStoreValue('reachedFor'),
@@ -1039,7 +1048,7 @@ module.exports = class waterDevice extends mainDevice {
       await this.setValue('text_reason', reason);
       // A tub heats to what the plan heats to in cheap hours (also above ready); a water heater to its own thermostat.
       const heatTo = this.heatsToFull() ? ready : water.heatTarget(result, ready, settings.max_temperature);
-      await this.setDemand(result.demand, reason, heatTo);
+      await this.setDemand(water.announcedDemand(result), reason, heatTo, result.demand);
       await this.announceHeating(now, result);
       await this.announceHeld(result, controller);
       await this.setValue(READY, READY_CODES.includes(result.reason.code));
@@ -1103,9 +1112,11 @@ module.exports = class waterDevice extends mainDevice {
    * @description Show the heating demand on on/off and fire Heating demand started/stopped when it changes. Compared with
    * the demand last announced, not with on/off: Homey has already set on/off when it was turned by hand.
    * @param {number} [target] The Target temperature token: what to heat to (default the ready temperature)
+   * @param {boolean} [heating] The demand decided, when it differs from the one announced (a tub's hold)
    */
-  async setDemand(value, reason, target = this.readyTemperature()) {
+  async setDemand(value, reason, target = this.readyTemperature(), heating = value) {
     const demand = value === true;
+    if (this.getStoreValue('heating') !== (heating === true)) await this.setStoreValue('heating', heating === true).catch(this.error);
     await this.setValue(DEMAND, demand);
     if (demand === this.demanded()) return;
     await this.setStoreValue('demand', demand).catch(this.error);

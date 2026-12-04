@@ -703,6 +703,28 @@ test('decide: once ready is reached before a use, it is held until the use ends'
   assert.notStrictEqual(next.reason.code, 'ready_hold');
 });
 
+test('announcedDemand: a tub heating demand stays on from ready reached in the hold until the use ends', () => {
+  const day = midnight(TZ, '2026-11-13');
+  const useList = [{ start: day + 18 * H, end: day + 20 * H }];
+  const at = (now, temperature, reachedFor = null, opts = {}) => water.decide({ ...base, now, temperature, outdoor: 0, quarters: dayPrices(now), useList, reachedFor, ...opts });
+  // Ready reached in the hold: the band stops heating, the announced demand (Heating demand stopped: rest) does not.
+  const reached = at(day + 16 * H, 38.1);
+  assert.strictEqual(reached.demand, false);
+  assert.strictEqual(water.announcedDemand(reached), true);
+  assert.strictEqual(water.announcedDemand(at(day + 17 * H, 37.4, reached.reachedFor)), true);
+  // In use, warm or topping up: still on.
+  assert.strictEqual(water.announcedDemand(at(day + 19 * H, 38.2, reached.reachedFor)), true);
+  assert.strictEqual(water.announcedDemand(at(day + 19 * H, 37, reached.reachedFor)), true);
+  // The use has ended: off, back to rest.
+  const after = water.decide({ ...base, now: day + 21 * H, temperature: 38, outdoor: 0, quarters: dayPrices(day + 21 * H), useList: [{ start: day + 42 * H, end: day + 44 * H }], reachedFor: reached.reachedFor });
+  assert.strictEqual(after.demand, false);
+  assert.strictEqual(water.announcedDemand(after), false);
+  // A water heater (hold off) announces the decided demand only.
+  assert.strictEqual(water.announcedDemand(at(day + 16 * H, 38.1, null, { hold: false })), false);
+  // Before the hold, a pre-heat that stops is announced as stopped.
+  assert.strictEqual(water.announcedDemand({ demand: false, reason: { code: 'waiting' } }), false);
+});
+
 test('decide: a water heater (hold off) is just ready: no heating to hold ready before or during the use', () => {
   const day = midnight(TZ, '2026-11-13');
   const useList = [{ start: day + 18 * H, end: day + 20 * H }];
