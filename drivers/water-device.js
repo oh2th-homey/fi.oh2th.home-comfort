@@ -1200,7 +1200,7 @@ module.exports = class waterDevice extends mainDevice {
    */
   async announceHeating(now, result) {
     const told = { planned: this.getStoreValue('plannedTold'), started: this.getStoreValue('startedTold'), ready: this.getStoreValue('readyTold') };
-    const news = water.heatingNews(now, result, told);
+    const news = water.heatingNews(now, result, told, localTime(this, new Date(now)).minutesOfDay);
     if (!news) return;
     // A Water Heater with a night block tells its plan when the block is planned (planBlock), not from the price plan.
     if (news === 'planned' && this.plansBlock()) return;

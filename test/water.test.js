@@ -356,6 +356,10 @@ test('heatingNews: planned once up to a day ahead, started once when heating for
   const waiting = { use, demand: false, nextStart: 15 * H, skip: false, reason: { code: 'waiting' } };
   assert.strictEqual(water.heatingNews(now, waiting, {}), 'planned');
   assert.strictEqual(water.heatingNews(now, waiting, { planned: use.start }), null);
+  // Not before 10:00 local time (not to wake anyone): held until then.
+  assert.strictEqual(water.heatingNews(now, waiting, {}, 2 * 60 + 22), null);
+  assert.strictEqual(water.heatingNews(now, waiting, {}, 9 * 60 + 59), null);
+  assert.strictEqual(water.heatingNews(now, waiting, {}, 10 * 60), 'planned');
   assert.strictEqual(water.heatingNews(now, { ...waiting, nextStart: now + 25 * H }, {}), null);
   assert.strictEqual(water.heatingNews(now, { ...waiting, nextStart: null }, {}), null);
   assert.strictEqual(water.heatingNews(now, { ...waiting, skip: true }, {}), null);
