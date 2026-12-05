@@ -1220,6 +1220,8 @@ module.exports = class waterDevice extends mainDevice {
       let end = typeof result.until === 'number' ? result.until : null;
       if (typeof result.mainEnd === 'number') end = result.mainEnd;
       tokens.expected_start = this.formatTime(start);
+      // Ready when that heating ends: not the estimate shown now (after pre-heating the water may be warm already).
+      if (end) tokens.expected_ready = this.formatTime(end);
       const price = end && controller ? water.meanPrice(controller.priceQuarters(now), start, end) : null;
       Object.assign(tokens, {
         end: end ? localTime(this, new Date(end)).time : '',

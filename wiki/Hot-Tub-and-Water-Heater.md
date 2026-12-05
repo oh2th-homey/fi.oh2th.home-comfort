@@ -323,6 +323,9 @@ so on a day with a filter cycle before the ready time, heating starts later or n
   **Heating started for a ready time**, not **Heating demand started**, for messages and indicator
   lights, so pre-heating stays silent. Tokens: the **Ready time**, **Expected
   start**, **Expected ready**, **Target temperature** and **Reason**. Good for a daily confirmation.
+  On **Heating planned**, **Expected start** and **Expected ready** are the start and end of the main
+  heating (also **End**, **Minutes** and its mean **Price**), not the estimate shown on the device,
+  which after pre-heating may already be Now.
 - Trigger **Ready reached**, once per ready time when the water first reaches the target temperature,
   with the **Ready time**, **Ready until**, **Water temperature** and **Target temperature**. Good for
   a "the tub is ready" message: it doesn't repeat when the water dips and is reheated during use.
