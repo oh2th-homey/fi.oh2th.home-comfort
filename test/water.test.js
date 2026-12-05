@@ -744,6 +744,10 @@ test('decide: in the hold before a use the plan still heats on above ready in ch
   assert.strictEqual(reached.reachedFor, useList[0].start);
   assert.ok(water.heatTarget(reached, 38, 40) > 38);
   assert.strictEqual(water.announcedDemand(reached), true);
+  // Ready, not pre-heating: Ready reached is told, Heating started isn't.
+  assert.strictEqual(water.state(reached, day + 17.25 * H), 'ready');
+  assert.strictEqual(water.readyNews(reached, null), true);
+  assert.strictEqual(water.heatingNews(day + 17.25 * H, reached, {}), null);
   // The plan done: held.
   const done = at(17.75, 39, reached.reachedFor);
   assert.strictEqual(done.demand, false);
