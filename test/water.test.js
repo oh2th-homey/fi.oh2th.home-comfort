@@ -416,6 +416,9 @@ test('decide: a tub pre-heats on a cheaper night before the bath day, once its m
   assert.strictEqual(unknown.demand, false, JSON.stringify(unknown.reason));
   const plan = unknown.plan.heat.slice(0, 12 * 4);
   assert.ok(plan.every((h) => !h), plan.join(','));
+  // Heating planned waits for the prices: a skip may still come.
+  assert.strictEqual(unknown.pricesPending, true);
+  assert.strictEqual(water.heatingNews(now, unknown, {}, 12 * 60), null);
   // Known, and Thursday night much cheaper than Friday's: pre-heats tonight, silently.
   const pre = water.decide({ ...opts, quarters: prices(true) });
   assert.strictEqual(pre.demand, true, JSON.stringify(pre.reason));
@@ -1574,6 +1577,21 @@ test('decide: a skipped ready time stays skipped to its end, also once its start
   const byHand = water.decide({ ...tub, now: late, quarters: cheap, useList: [use, forced], skippedFor: use.start });
   assert.strictEqual(byHand.demand, true);
   assert.strictEqual(byHand.reason.code, 'in_use_heat');
+});
+
+test('decide: after a skipped ready time a Hot Tub waits for the next one\'s prices before pre-heating', () => {
+  const day = midnight(TZ, '2026-11-12');
+  const skippedUse = { start: day + 42 * H, end: day + 43.5 * H };
+  const next = { start: day + 66 * H, end: day + 67.5 * H };
+  // Prices known to the end of the skipped day: cheap tonight, over the limit the next day; none for the day after.
+  const prices = Array.from({ length: 96 * 2 }, (_, i) => (i < 96 ? 0.075 : i % 96 < 28 ? 0.085 : 0.17));
+  const tub = { ...base, keep: null, ready: 37, temperature: 30, outdoor: -1, useList: [skippedUse, next], priceLimit: 0.15, usePriceSkips: false, skippedFor: skippedUse.start };
+  for (const hour of [23.5, 24, 26, 28]) {
+    const now = day + hour * H;
+    const result = water.decide({ ...tub, now, quarters: water.quarterPrices(prices, day, 15, now, 48 * H) });
+    assert.strictEqual(result.demand, false, `${hour}`);
+    assert.strictEqual(result.reason.code, 'skipped');
+  }
 });
 
 test('isStill: by the flow and the saved still stretch; after a restart the saved stretch decides', () => {

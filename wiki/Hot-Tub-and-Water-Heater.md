@@ -139,7 +139,8 @@ form, a virtual device updated by a flow can pass it on. To change the choices l
   ready time, would cost over Expensive above on average, not for its own price. Heating many hours earlier in
   cheap hours would mostly cool away, so a skip also stops such early heating. A Water Heater still holds Keep.
   A skipped ready time stays skipped until it ends, also during its own time. To use it anyway, turn
-  **Heating ready** on.
+  **Heating ready** on. After a skip a Hot Tub doesn't pre-heat for the next ready time until that
+  one's main heating prices are known.
 - **Heater power**: the power while heating, used until a power meter has shown it. A Water Heater also
   starts planning from it (a 300-litre, well insulated tank) until its heating and cooling are learned.
 - **Learned heating curve** (read only): how fast the water heats, how fast it loses heat to the
@@ -316,7 +317,8 @@ so on a day with a filter cycle before the ready time, heating starts later or n
   as the hold starts), so the tub's own thermostat follows.
 - Trigger **Filter cycles planned** (Hot Tub), see [Filter cycles](#filter-cycles-hot-tub).
 - Triggers **Heating planned** (once per ready time, when the start of heating for it is known, at most a
-  day ahead, not before 10:00 so it doesn't wake anyone; the plan may still change with prices; a Hot Tub tells the start of its main heating, after any
+  day ahead, not before 10:00 so it doesn't wake anyone; the plan may still change with prices; a Hot Tub waits
+  until the prices of its main heating are known, so a ready time skipped for its price is never planned first, and tells the start of its main heating, after any
   pre-heating in cheap hours before it; not while the price is over the ceiling, when nothing is planned) and **Heating started for a ready time** (once per
   ready time, when the main heating for it starts, also after **Heating ready** was turned on by hand;
   not for pre-heating in cheap hours, nor when it heats again after the water was ready). Use
