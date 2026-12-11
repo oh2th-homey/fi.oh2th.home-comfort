@@ -36,3 +36,14 @@ test('the Hot Tub and the Water Heater share one pairing page', () => {
   const read = (driver) => fs.readFileSync(path.join(__dirname, '..', 'drivers', driver, 'pair', 'water.html'), 'utf8');
   assert.strictEqual(read('water-heater'), read('spa'), 'copy drivers/spa/pair/water.html to water-heater (pair and repair)');
 });
+
+test('Hot Tub and Water Heater: every reason has a short tile text that fits', () => {
+  const { water } = require('../locales/en.json');
+  assert.deepStrictEqual(Object.keys(water.reason_short).sort(), Object.keys(water.reason).sort());
+  // Typical values: a time today, a temperature, a date.
+  const sample = { ready: '18:00', start: '18:00', until: '18:00', keep: '45 °C', max: '40 °C', target: '37', ceiling: '0.15' };
+  for (const [code, text] of Object.entries(water.reason_short)) {
+    const shown = text.replace(/__(\w+)__/g, (_, key) => (code === 'long_absence_until' ? '22 Nov' : sample[key]));
+    assert.ok(shown.length <= 17, `${code}: "${shown}" (${shown.length})`);
+  }
+});

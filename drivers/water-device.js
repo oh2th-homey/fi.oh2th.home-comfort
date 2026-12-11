@@ -860,7 +860,7 @@ module.exports = class waterDevice extends mainDevice {
       filterTarget: this.getStoreValue('filterTarget'),
       filters: this.filterList(now).map((f) => ({ start: iso(f.start), end: iso(f.end) })),
       surroundings: this.surroundingsTemperature(),
-      reason: this.getCapabilityValue('text_reason')
+      reason: this.fullReason()
     };
   }
 
@@ -956,11 +956,12 @@ module.exports = class waterDevice extends mainDevice {
   /**
    * @description The reason while a long absence leaves no ready time, e.g. "Away until 22 Nov".
    */
-  absenceText(until) {
-    if (!until) return this.homey.__('water.reason.long_absence');
+  absenceText(until, short = false) {
+    const key = short ? 'reason_short' : 'reason';
+    if (!until) return this.homey.__(`water.${key}.long_absence`);
     const [year, month, day] = until.split('-').map(Number);
     const date = new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(this.homey.i18n.getLanguage(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    return this.homey.__('water.reason.long_absence_until', { until: date });
+    return this.homey.__(`water.${key}.long_absence_until`, { until: date });
   }
 
   /**
@@ -982,7 +983,7 @@ module.exports = class waterDevice extends mainDevice {
         this.graphPlan = [];
         await this.showTiming(now, held, this.readyTemperature());
         await this.setValue(STATE, mode === 'off' ? 'off' : water.state(held));
-        await this.setValue('text_reason', reason);
+        await this.showReason(reason, this.reasonText(held.reason, true));
         await this.setDemand(held.demand, reason);
         await this.setValue(READY, false);
         await this.checkProblem(now, held);
@@ -1038,14 +1039,22 @@ module.exports = class waterDevice extends mainDevice {
       if (manual.manual !== this.getStoreValue('manual')) await this.setStoreValue('manual', manual.manual).catch(this.error);
       await this.announceSkip(decided);
       const { result } = manual;
-      let reason = this.reasonText(water.shownReason(result, now));
+      const shown = water.shownReason(result, now);
+      let reason = this.reasonText(shown);
+      let short = this.reasonText(shown, true);
       const absence = this.longAbsence();
-      if (absence.on && !result.use && !result.demand) reason = this.absenceText(absence.until);
-      if (!controller) reason = `${reason}; ${this.homey.__('water.reason.no_controller')}`;
+      if (absence.on && !result.use && !result.demand) {
+        reason = this.absenceText(absence.until);
+        short = this.absenceText(absence.until, true);
+      }
+      if (!controller) {
+        reason = `${reason}; ${this.homey.__('water.reason.no_controller')}`;
+        short = this.homey.__('water.reason_short.no_controller');
+      }
       const keeping = ['keep_heat', 'below_keep'].includes(result.reason.code);
       await this.showTiming(now, result, keeping ? this.keepTemperature() : ready);
       await this.setValue(STATE, water.state(result, now));
-      await this.setValue('text_reason', reason);
+      await this.showReason(reason, short);
       // A tub heats to what the plan heats to in cheap hours (also above ready); a water heater to its own thermostat.
       const heatTo = this.heatsToFull() ? ready : water.heatTarget(result, ready, settings.max_temperature);
       await this.setDemand(water.announcedDemand(result), reason, heatTo, result.demand, water.holding(result));
@@ -1210,7 +1219,7 @@ module.exports = class waterDevice extends mainDevice {
       expected_start: this.getCapabilityValue('text_expected_start') || '',
       expected_ready: this.getCapabilityValue('text_expected_ready') || '',
       target_temperature: Number(this.readyTemperature()) || 0,
-      reason: this.getCapabilityValue('text_reason') || ''
+      reason: this.fullReason()
     };
     if (news === 'planned') {
       // The planned heating from its start: until it stops, and its mean price. A tub tells its main heating (not
@@ -1298,6 +1307,19 @@ module.exports = class waterDevice extends mainDevice {
     if (ended.length !== (this.getStoreValue('ended') || []).length) await this.setStoreValue('ended', ended).catch(this.error);
   }
 
+  /**
+   * @description Reason: short on the tile, the full sentence kept for flow tokens.
+   */
+  async showReason(full, short) {
+    this.reason = full;
+    await this.setValue('text_reason', short);
+  }
+
+  // The full reason for flow tokens (the tile shows the short one); the tile's until the first plan.
+  fullReason() {
+    return this.reason || this.getCapabilityValue('text_reason') || '';
+  }
+
   formatTime(ms) {
     if (typeof ms !== 'number') return '';
     const local = localTime(this, new Date(ms));
@@ -1305,13 +1327,16 @@ module.exports = class waterDevice extends mainDevice {
     return local.date === today ? local.time : `${this.homey.__(`water.weekday.${local.weekday}`)} ${local.time}`;
   }
 
-  reasonText({ code: planned, args }) {
+  /**
+   * @description The reason as a sentence (flow tokens), or short for the device tile (short), which shows ~16 characters.
+   */
+  reasonText({ code: planned, args }, short = false) {
     // Waiting with no start planned: the water is warm enough for the use already.
     const code = planned === 'waiting' && typeof args.start !== 'number' ? 'waiting_warm' : planned;
     const formatted = { ...args };
     for (const key of ['ready', 'start', 'until']) if (key in formatted) formatted[key] = this.formatTime(formatted[key]);
     for (const key of ['keep', 'max']) if (typeof formatted[key] === 'number') formatted[key] = `${formatted[key]} °C`;
-    return this.homey.__(`water.reason.${code}`, formatted);
+    return this.homey.__(`water.${short ? 'reason_short' : 'reason'}.${code}`, formatted);
   }
 
   /**

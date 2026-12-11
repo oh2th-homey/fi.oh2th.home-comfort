@@ -101,10 +101,11 @@ form, a virtual device updated by a flow can pass it on. To change the choices l
 - **Expected ready**: when the water is expected at the temperature it heats to, by the learned
   heating curve, for example `17:48`; `Now` when it is there.
 - **Time remaining**: while heating, how long until then, for example `1 h 5 min`.
-- **Reason**: why, for example `Starts 15:30 for 18:00`, `For 18:00, held until 20:00`,
-  `Ready until 20:00` or, still heating after the ready time, `Heating to 37 °C until 20:00`.
+- **Reason**: why, in short so it fits the tile, for example `Starts 15:30`, `Held to 20:00`,
+  `Ready to 20:00`, `Skipped 18:00` or, still heating after the ready time, `In use to 20:00`. The
+  **Reason** token on flow cards is the full sentence, such as `Starts 15:30 for 18:00`.
   A Water Heater heats until its own thermostat stops it at the target temperature, and doesn't
-  hold the water through the use: once at the target temperature it shows `Ready for 06:00`. Hot water used after that is heated again only below
+  hold the water through the use: once at the target temperature it shows `Ready 06:00`. Hot water used after that is heated again only below
   Keep, by a top-up cheaper than the night block, or by the next block.
 - **Heater problem**: no water temperature, heating was demanded for 1.5 hours without the
   water getting warmer, or (with a power meter) heating was demanded for 10 minutes without the
