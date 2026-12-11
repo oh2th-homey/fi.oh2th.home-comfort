@@ -1592,6 +1592,11 @@ test('decide: after a skipped ready time a Hot Tub waits for the next one\'s pri
     assert.strictEqual(result.demand, false, `${hour}`);
     assert.strictEqual(result.reason.code, 'skipped');
   }
+  // Also once the water is at ready: no storing above it for the next one before its prices are known.
+  const now = day + 30 * H;
+  const warm = water.decide({ ...tub, temperature: 37.1, now, quarters: water.quarterPrices(prices, day, 15, now, 48 * H) });
+  assert.strictEqual(warm.demand, false);
+  assert.strictEqual(warm.reason.code, 'skipped');
 });
 
 test('isStill: by the flow and the saved still stretch; after a restart the saved stretch decides', () => {
