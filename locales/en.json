@@ -210,7 +210,7 @@
     "low_temperature": "Cold: __temperature__",
     "long_absence_cooling": "Away: off",
     "window_open": "Window open: eco",
-    "outdoor_warm": "Warm out: off",
+    "outdoor_warm": "Outdoor: off",
     "always_comfort": "Always comfort",
     "eco_equals_comfort": "eco = comfort",
     "follow_home": "Follows to __until__",
