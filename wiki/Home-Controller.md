@@ -29,10 +29,9 @@ The controller holds what all zones share. You can add only one.
   tariff. To follow the cost of all heating and cooling in one place, point such a device at the
   controller's heating power.
 - [Graphs](Graphs) of today and tomorrow: the prices and the outdoor temperature.
-- **Reason**: in Automatic first the season and why (`Heating: outdoor mean 7.2 °C`), then why the
-  price is expensive or not, in one phrase, the strongest first: `Expensive:
-  over 0.15 €/kWh` (over Expensive above), `Lower: price spike 07:00-09:00`, `High: over 0.10 €/kWh`
-  or `Normal`.
+- **Reason**: why the price is expensive or not, in short so it fits the tile, the strongest first:
+  `Expensive` (over Expensive above), `Lower: spike` (a price spike in the home's plan), `High`
+  (over High above) or `Normal`; `Prices: error` when Power by the Hour can't be read.
 
 ### Other heating meters
 

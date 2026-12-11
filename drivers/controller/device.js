@@ -811,9 +811,8 @@ module.exports = class controllerDevice extends mainDevice {
     let reason = prices.headline(result);
     if (reason.code !== 'over_ceiling' && block && block.level !== 'target') reason = { code: `plan_${block.reason.code}`, args: block.reason.args };
     else if (['peak', 'not_peak', 'above_average', 'not_above_average'].includes(reason.code)) reason = { code: 'not_peak', args: {} };
-    // Prices from Power by the Hour that could not be read: say why, before it.
-    const reasons = [reason];
-    if (this.getStoreValue('priceSource') && this.pricesError) reasons.unshift({ code: 'source_error', args: { detail: this.pricesError } });
+    // Prices from Power by the Hour that could not be read: that instead (the log has why).
+    const shown = this.getStoreValue('priceSource') && this.pricesError ? 'source_error' : reason.code;
     const wasExpensive = this.getCapabilityValue('is_expensive') === true;
     const wasLevel = this.getCapabilityValue('enum_price_level');
 
@@ -821,8 +820,8 @@ module.exports = class controllerDevice extends mainDevice {
     await this.setValue('is_expensive', expensive, firstRun);
     await this.setValue('enum_price_level', result.level, firstRun);
     await this.setValue('text_prices_until', result.until ? this.formatLocal(result.until) : this.homey.__('price.none'), firstRun);
-    // In Automatic the season's reason first (issue #6).
-    await this.setValue('text_reason', [this.seasonReasonText(this.seasonDecision), this.reasonText(reasons)].filter(Boolean).join('; '), firstRun);
+    // The tile fits ~16 characters: one short price reason. The season shows in the zones (Season off).
+    await this.setValue('text_reason', this.homey.__(`price_short.${shown}`), firstRun);
 
     if (!firstRun && (wasExpensive !== expensive || wasLevel !== result.level)) await this.homey.app.onSharedStateChanged();
     return result;
@@ -892,23 +891,6 @@ module.exports = class controllerDevice extends mainDevice {
       outdoor: this.outdoorTemperature(),
       forecast: this.forecastOn() && forecast.usable(stored, common.now) ? stored.points : null
     });
-  }
-
-  reasonText(reasons) {
-    // Prices with two decimals and the unit, e.g. "0.15 €/kWh".
-    const unit = `${String(this.getSetting('currency') || '€').trim() || '€'}/kWh`;
-    return reasons
-      .map(({ code, args }) => {
-        const formatted = Object.fromEntries(
-          Object.entries(args).map(([key, value]) => {
-            // Times of a plan block.
-            if (key === 'from' || key === 'to') return [key, localTime(this, new Date(value)).time];
-            return [key, typeof value === 'number' && !['pct', 'minutes'].includes(key) ? `${value.toFixed(2)} ${unit}` : value];
-          })
-        );
-        return this.homey.__(`price.${code}`, formatted);
-      })
-      .join('; ');
   }
 
   formatLocal(ms) {

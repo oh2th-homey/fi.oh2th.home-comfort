@@ -147,5 +147,4 @@ The **Target changed** trigger has the full reason as a token, with the plan's t
 device did, for example `Lower: price spike 07:00-09:00` or `Season off; <device>: fan`. A device
 that fails turns **Problem** on.
 
-The Home Controller shows the price reason, for example `Normal`, `Lower: price spike 07:00-09:00`
-or `Expensive: over 0.15 €/kWh`.
+The Home Controller shows the price reason, for example `Normal`, `Lower: spike` or `Expensive`.

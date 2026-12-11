@@ -58,3 +58,10 @@ test('Zone and Sauna: every reason has a tile text that fits', () => {
     assert.ok(shown.length <= 17, `${code}: "${shown}" (${shown.length})`);
   }
 });
+
+test('Home Controller: every price reason has a short tile text that fits', () => {
+  const { price, price_short: priceShort } = require('../locales/en.json');
+  const codes = Object.keys(price).filter((key) => typeof price[key] === 'string');
+  assert.deepStrictEqual(Object.keys(priceShort).sort(), codes.sort());
+  for (const [code, text] of Object.entries(priceShort)) assert.ok(!text.includes('__') && text.length <= 17, `${code}: "${text}"`);
+});

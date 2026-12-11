@@ -164,6 +164,19 @@
     "plan_store": "Higher: storing for __from__-__to__",
     "plan_preheat": "Higher: colder ahead"
   },
+  "price_short": {
+    "none": "No prices",
+    "unknown": "No price now",
+    "not_peak": "Normal",
+    "over_ceiling": "Expensive",
+    "over_high": "High",
+    "source_error": "Prices: error",
+    "plan_spike": "Lower: spike",
+    "plan_dearer": "Lower: dearer",
+    "plan_cheaper": "Higher: cheaper",
+    "plan_store": "Higher: storing",
+    "plan_preheat": "Higher: colder"
+  },
   "zone": {
     "controller_last": "Controller missing: last state",
     "controller_fallback": "Controller missing: comfort",
