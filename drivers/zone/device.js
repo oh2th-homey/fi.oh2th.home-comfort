@@ -50,6 +50,8 @@ const SETPOINTS = {
 const DIFFERENCE_ARGS = ['step'];
 // Values in reason texts that are times of a plan block.
 const TIME_ARGS = ['from', 'to'];
+// Shown on the tile before the deciding reason.
+const SHORT_ALARMS = ['controller_last', 'controller_fallback', 'low_temperature'];
 // A forecast that moved this much (°C) at some hour of the plan makes a new plan.
 const FORECAST_REPLAN = 2;
 const HOUR_MS = 60 * 60 * 1000;
@@ -768,7 +770,7 @@ module.exports = class zoneDevice extends mainDevice {
     await this.setValue(TARGET, target, firstRun);
     await this.setValue('is_eco', decision.eco, firstRun);
     await this.setValue('enum_plan_level', level, firstRun);
-    await this.setValue('text_reason', reason, firstRun);
+    await this.setValue('text_reason', this.reasonText(true), firstRun);
     // Only real problems: member write failed, relays without temperature, low temperature, controller missing for over an hour.
     await this.setValue('alarm_problem', source === 'fallback' || decision.lowTemperature || this.issues.some((issue) => issue.alarm), firstRun);
     if (changed && !firstRun) await this.triggerFlow('measure_temperature_set_target_changed', { measure_temperature_set_target: target, text_reason: reason });
@@ -828,7 +830,12 @@ module.exports = class zoneDevice extends mainDevice {
     });
   }
 
-  reasonText() {
+  /**
+   * @description The reasons as a sentence (flow tokens), or one short reason for the device tile (short, ~16
+   * characters): an alarm (no controller, too cold) first, otherwise the last deciding one (the plan's over the
+   * occupancy's). Member issues are left out of the tile: Problem shows the ones that matter.
+   */
+  reasonText(short = false) {
     const imperial = this.homey.app.isImperial();
     const format = (args) => Object.fromEntries(
       Object.entries(args).map(([key, value]) => {
@@ -842,6 +849,13 @@ module.exports = class zoneDevice extends mainDevice {
         return [key, DIFFERENCE_ARGS.includes(key) ? formatDifference(value, imperial) : formatTemperature(value, imperial)];
       })
     );
+    if (short) {
+      const { reasons } = this.decision;
+      const alarm = reasons.find(({ code }) => SHORT_ALARMS.includes(code));
+      const deciding = reasons.filter(({ code }) => code !== 'eco_equals_comfort');
+      const shown = alarm || deciding[deciding.length - 1] || reasons[0];
+      return shown ? this.homey.__(`zone_short.${shown.code}`, format(shown.args)) : '';
+    }
     const parts = this.decision.reasons.map(({ code, args }) => this.homey.__(`zone.${code}`, format(args)));
     const issues = this.issues.map(({ code, args, member }) => `${member}: ${this.homey.__(`member.${code}`, format(args))}`);
     return [...parts, ...issues].join('; ');

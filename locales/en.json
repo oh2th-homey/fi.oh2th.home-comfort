@@ -193,6 +193,35 @@
     "plan_store": "Higher: storing for __from__-__to__",
     "plan_preheat": "Higher: colder ahead"
   },
+  "zone_short": {
+    "controller_last": "No ctrl: last",
+    "controller_fallback": "No ctrl: comfort",
+    "manual": "Manual",
+    "zone_off": "Zone off",
+    "long_absence": "Away: eco",
+    "season_off": "Season off",
+    "boost": "Boost to __until__",
+    "always_eco": "Always eco",
+    "away": "Out: eco",
+    "present": "Home: comfort",
+    "coming_home": "Coming: comfort",
+    "expensive": "Price peak: eco",
+    "no_cooling": "No cooling",
+    "low_temperature": "Cold: __temperature__",
+    "long_absence_cooling": "Away: off",
+    "window_open": "Window open: eco",
+    "outdoor_warm": "Warm out: off",
+    "always_comfort": "Always comfort",
+    "eco_equals_comfort": "eco = comfort",
+    "follow_home": "Follows to __until__",
+    "auxiliary": "Auxiliary: eco",
+    "auxiliary_needed": "Aux: comfort",
+    "plan_spike": "Lower: spike",
+    "plan_dearer": "Lower: dearer",
+    "plan_cheaper": "Higher: cheaper",
+    "plan_store": "Higher: storing",
+    "plan_preheat": "Higher: colder"
+  },
   "member": {
     "heating_device_cooling": "off (heating only)",
     "no_step_in_band": "kept comfort (step __step__)",
@@ -360,11 +389,11 @@
   },
   "sauna": {
     "reason": {
-      "no_temperature": "No sauna temperature",
-      "heating": "Heating, ready about __ready__",
+      "no_temperature": "No temperature",
+      "heating": "Ready about __ready__",
       "heating_unknown": "Heating",
       "ready": "Ready since __since__",
-      "in_use": "In use since __since__",
+      "in_use": "In use from __since__",
       "off": "Off"
     }
   },

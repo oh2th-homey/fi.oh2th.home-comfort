@@ -47,3 +47,14 @@ test('Hot Tub and Water Heater: every reason has a short tile text that fits', (
     assert.ok(shown.length <= 17, `${code}: "${shown}" (${shown.length})`);
   }
 });
+
+test('Zone and Sauna: every reason has a tile text that fits', () => {
+  const { zone, zone_short: zoneShort, sauna } = require('../locales/en.json');
+  const zoneCodes = Object.keys(zone).filter((key) => typeof zone[key] === 'string');
+  assert.deepStrictEqual(Object.keys(zoneShort).sort(), zoneCodes.sort());
+  const sample = { until: '18:00', temperature: '12.5 °C', ready: '18:30', since: '18:30' };
+  for (const [code, text] of [...Object.entries(zoneShort), ...Object.entries(sauna.reason)]) {
+    const shown = text.replace(/__(\w+)__/g, (_, key) => sample[key]);
+    assert.ok(shown.length <= 17, `${code}: "${shown}" (${shown.length})`);
+  }
+});

@@ -135,14 +135,17 @@ notification.
 
 ## See why a zone does what it does
 
-Each zone shows a **Reason**, for example:
+Each zone shows a short **Reason** that fits the tile, for example:
 
 - `Home: comfort`, `Out: eco` or `Away: eco`
-- `Lower: price spike 07:00-09:00` or `Higher: storing for 07:00-09:00`
-- `Boost 22 °C until 07:25`
+- `Lower: spike` or `Higher: storing`
+- `Boost to 07:25`
 - `Window open: eco`
-- `Season off; <device>: fan`
-- `<device>: manual change, restoring later`
+- `No ctrl: last` or `Cold: 12.5 °C` (these come first)
+
+The **Target changed** trigger has the full reason as a token, with the plan's times and what each
+device did, for example `Lower: price spike 07:00-09:00` or `Season off; <device>: fan`. A device
+that fails turns **Problem** on.
 
 The Home Controller shows the price reason, for example `Normal`, `Lower: price spike 07:00-09:00`
-or `Expensive: over 0.15 €/kWh`. The **Target changed** trigger has the reason as a token.
+or `Expensive: over 0.15 €/kWh`.
