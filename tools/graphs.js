@@ -10,6 +10,7 @@ const path = require('path');
 const { localDate, addDays } = require('oh2th-homey-helpers');
 const views = require('../lib/views');
 const images = require('../lib/images');
+const planner = require('../lib/plan');
 
 const out = process.argv[2] || '.';
 const timeZone = 'Europe/Helsinki';
@@ -33,14 +34,26 @@ for (const [i, date] of [addDays(today, -1), today, addDays(today, 1)].entries()
     })
   };
 }
-const slots = views.priceSlots({ days: priceDays, timeZone, resolution: 15, model: 'rate_is_highest', pct: 30, minDelta: 0.01 }, now);
+const priced = views.priceSlots({ days: priceDays, timeZone, resolution: 15, model: 'rate_is_highest', pct: 30, minDelta: 0.01 }, now);
+// A plan made at the start of today: what ran before now is the past, the rest the plan in use.
+const made = planner.blocks(planner.plan({ slots: priced, now: days.today.start, base: 0 }));
+const past = planner.passed([], made, now, days.today.start);
+const blocks = made.filter((block) => block.end > now);
+const slots = priced.map((slot) => {
+  const block = slot.price === null ? null : planner.current([...blocks, ...past], slot.time);
+  let reason = null;
+  if (slot.price !== null && slot.level === 'expensive') reason = 'over_ceiling';
+  else if (block && block.level !== 'target') reason = `plan_${block.reason.code}`;
+  return { ...slot, reason };
+});
 const common = { timeZone, now, imperial: false, labels, currency: '€', days, slots };
 
 const zoneInput = {
   shared: { occupancy: 'present', season: 'heating', longAbsence: false, expensive: false, outdoor: -4 },
   source: 'live',
   zone: { mode: 'auto', heat: 21.5, eco: 19.5, occupancyRule: 'follows', pricePeak: 'eco', boostDelta: 1 },
-  temperature: 21.2
+  temperature: 21.2,
+  blocks
 };
 const rows = [];
 let temp = 20.8;
@@ -50,7 +63,7 @@ for (let q = days.today.start; q + Q <= now; q += Q) {
   temp += (target - temp) * 0.12 + 0.05 * Math.sin(q / 3e6);
   rows.push({ time: q, temperature: Math.round(temp * 10) / 10, target, low: 19.5, high: 21.5, outdoor: -6 + 3 * Math.sin((q - days.today.start) / 1.4e7) });
 }
-const zone = views.zoneViews(common, { rows, temperature: temp, target: 21.5, input: zoneInput });
+const zone = views.zoneViews(common, { rows, temperature: temp, target: 21.5, input: zoneInput, past });
 
 const forecast = [];
 for (let ms = Math.floor(now / 3.6e6) * 3.6e6; ms < days.tomorrow.end + 3.6e6; ms += 3.6e6) forecast.push([ms, -5 + 4 * Math.sin((ms - days.today.start) / 1.4e7)]);

@@ -141,7 +141,39 @@ test('zone images: history today, the expected target ahead, lower time tomorrow
   assert.strictEqual(planned.spec.headline, 'Lower 1:00 h');
   assert.ok(planned.spec.series[1].slots.some((slot) => slot.value === 21));
   assert.strictEqual(tomorrow.spec.empty, null);
-  assert.ok(tomorrow.spec.strip.slots.some((slot) => slot.color === charts.COLOR.peak));
+  // The strip and legend name the zone's reasons, the tile's texts: without a plan eco at a peak, with it the spike.
+  assert.ok(tomorrow.spec.strip.slots.some((slot) => slot.color === charts.COLOR.spike));
+  assert.deepStrictEqual(tomorrow.spec.legend.slice(2).map((item) => item.label), ['Price peak: eco']);
+  assert.deepStrictEqual(planned.spec.legend.slice(2).map((item) => item.label), ['Price spike']);
+  assert.strictEqual(planned.spec.strip.slots.filter((slot) => slot.color === charts.COLOR.spike).length, 4);
+  // Today has no price reason: only the zone's own legend.
+  assert.strictEqual(today.spec.legend.length, 3);
+});
+
+test('zone images: the past of today from the plan that ran', () => {
+  const c = common();
+  const input = {
+    shared: { occupancy: 'present', season: 'heating', longAbsence: false, expensive: false },
+    source: 'live',
+    zone: { mode: 'auto', heat: 21.5, eco: 19.5, occupancyRule: 'follows' },
+    temperature: 21,
+    blocks: []
+  };
+  const start = NOW - (NOW % Q) - 8 * Q;
+  const past = [{ time: start, end: start + 4 * Q, level: 'higher', reason: { code: 'store', args: {} } }];
+  const [today] = views.zoneViews(c, { rows: [], temperature: 21, target: 21.5, input, past });
+  const stored = today.spec.strip.slots.filter((slot) => slot.color === charts.COLOR.store);
+  assert.deepStrictEqual([stored.length, stored[0].time], [4, start]);
+  assert.deepStrictEqual(today.spec.legend.slice(3).map((item) => item.label), ['Storing heat']);
+});
+
+test('controller images: bars and legend from the slot reasons, the tile texts', () => {
+  const c = common();
+  c.slots = c.slots.map((slot, i) => ({ ...slot, reason: [null, 'over_ceiling', 'plan_dearer', 'plan_cheaper'][i % 4] }));
+  const [today] = views.controllerViews(c, { rows: [], outdoor: null, forecast: null });
+  assert.deepStrictEqual(today.spec.legend.map((item) => item.label), ['Price', 'Expensive', 'Price up', 'Price down', 'Outdoor']);
+  const colors = new Set(today.spec.series[0].slots.map((slot) => slot.color));
+  assert.deepStrictEqual([...colors].sort(), [charts.COLOR.price, charts.COLOR.expensive, charts.COLOR.priceUp, charts.COLOR.priceDown].sort());
 });
 
 test('tomorrow without prices says so', () => {

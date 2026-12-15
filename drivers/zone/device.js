@@ -55,6 +55,7 @@ const SHORT_ALARMS = ['controller_last', 'controller_fallback', 'low_temperature
 // A forecast that moved this much (°C) at some hour of the plan makes a new plan.
 const FORECAST_REPLAN = 2;
 const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 function round1(value) {
   return typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 10) / 10 : null;
@@ -687,7 +688,8 @@ module.exports = class zoneDevice extends mainDevice {
     const next = planner.plan({ slots, now: ms, base: decision.base, cooling, window: s.window, deadBand: s.deadBand, outdoor });
     const previous = cause === 'facts' ? null : (stored.blocks || []).filter((block) => block.end > ms);
     const blocks = planner.blocks(planner.keepRunning(previous, next, ms));
-    await this.setStoreValue('plan', { key, until, outdoor: hours, blocks }).catch(this.error);
+    const past = planner.passed(stored && stored.past, stored && stored.blocks, ms, ms - DAY_MS);
+    await this.setStoreValue('plan', { key, until, outdoor: hours, blocks, past }).catch(this.error);
     const changes = blocks.filter((block, i) => i > 0 && block.level !== blocks[i - 1].level).length;
     this.log(`${this.getName()} - updatePlan - ${cause}: ${blocks.length} blocks, ${changes} level changes${until ? ` until ${new Date(until).toISOString()}` : ''}`);
     return blocks;
@@ -822,11 +824,13 @@ module.exports = class zoneDevice extends mainDevice {
     const live = controller && controller.getAvailable() ? controller.getSharedState() : null;
     const { shared, source } = zone.sharedState(live, this.lastShared, common.now);
     const temperature = this.getCapabilityValue(TEMPERATURE);
+    const plan = this.getStoreValue('plan') || {};
     return views.zoneViews(common, {
       rows,
       temperature,
       target: this.getCapabilityValue(TARGET),
-      input: { shared, source, zone: this.zoneRules(common.now, this.windowWasOpen === true), temperature, blocks: (this.getStoreValue('plan') || {}).blocks || [] }
+      input: { shared, source, zone: this.zoneRules(common.now, this.windowWasOpen === true), temperature, blocks: plan.blocks || [] },
+      past: plan.past || []
     });
   }
 

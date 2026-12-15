@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 
-const { plan, keepRunning, current, lapsed, changes, runs, horizon, blocks, demandWeights, offset } = require('../lib/plan');
+const { plan, keepRunning, current, lapsed, changes, runs, horizon, blocks, passed, demandWeights, offset } = require('../lib/plan');
 
 const Q = 15 * 60000;
 const T0 = Date.UTC(2026, 10, 20, 0);
@@ -178,4 +178,26 @@ test('blocks: runs of one level and reason, usable by current and keepRunning', 
   );
   assert.strictEqual(current(kept, now).level, 'higher');
   assert.deepStrictEqual([offset('higher', 0.5), offset('lower', 0.5), offset('target', 0.5)], [0.5, -0.5, 0]);
+});
+
+test('passed: keeps what ran of each replaced plan, from a cut-off on', () => {
+  const spike = { code: 'spike', args: {} };
+  const store = { code: 'store', args: {} };
+  const first = [
+    { time: T0, end: T0 + 4 * Q, level: 'higher', reason: store },
+    { time: T0 + 4 * Q, end: T0 + 8 * Q, level: 'lower', reason: spike }
+  ];
+  // Replaced at 06 min past the 6th quarter: the lower block ran 2 quarters and some.
+  const at = T0 + 6 * Q + 6 * 60000;
+  const past = passed([], first, at, T0 - 96 * Q);
+  assert.deepStrictEqual(past, [
+    { time: T0, end: T0 + 4 * Q, level: 'higher', reason: store },
+    { time: T0 + 4 * Q, end: at, level: 'lower', reason: spike }
+  ]);
+  // The next plan starts at the quarter of the last replan: only what ran after it is added, the same block grows.
+  const second = [{ time: T0 + 6 * Q, end: T0 + 12 * Q, level: 'lower', reason: spike }];
+  const later = passed(past, second, T0 + 10 * Q, T0 - 96 * Q);
+  assert.deepStrictEqual(later[1], { time: T0 + 4 * Q, end: T0 + 10 * Q, level: 'lower', reason: spike });
+  // Blocks that ended before the cut-off go.
+  assert.deepStrictEqual(passed(later, [], T0 + 10 * Q, T0 + 4 * Q).length, 1);
 });
