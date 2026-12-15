@@ -62,7 +62,7 @@ for (let q = days.today.start; q + Q <= now; q += Q) {
   const slot = slots.find((s) => s.time <= q && q < s.end);
   const target = slot && slot.expensive ? 19.5 : 21.5;
   temp += (target - temp) * 0.12 + 0.05 * Math.sin(q / 3e6);
-  rows.push({ time: q, temperature: Math.round(temp * 10) / 10, target, low: 19.5, high: 21.5, outdoor: -6 + 3 * Math.sin((q - days.today.start) / 1.4e7) });
+  rows.push({ time: q, temperature: Math.round(temp * 10) / 10, target, low: 19.5, high: 21.5, energy: Math.max(0, Math.round((target - temp) * 400 + 60)), outdoor: -6 + 3 * Math.sin((q - days.today.start) / 1.4e7) });
 }
 const zone = views.zoneViews(common, { rows, temperature: temp, target: 21.5, input: zoneInput, past });
 

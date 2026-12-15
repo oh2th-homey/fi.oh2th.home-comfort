@@ -820,7 +820,7 @@ module.exports = class zoneDevice extends mainDevice {
     const rows = [];
     for (const row of entry ? common.rows : []) {
       const sample = row.zones.find((z) => z.slot === entry.slot);
-      if (sample) rows.push({ time: row.quarter, temperature: sample.temperature, target: sample.target, low: sample.low, high: sample.high });
+      if (sample) rows.push({ time: row.quarter, temperature: sample.temperature, target: sample.target, low: sample.low, high: sample.high, energy: sample.energy });
     }
     const controller = this.homey.app.findController();
     const live = controller && controller.getAvailable() ? controller.getSharedState() : null;

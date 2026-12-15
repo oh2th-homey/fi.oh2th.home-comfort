@@ -149,6 +149,18 @@ test('zone images: history today, the expected target ahead, lower time tomorrow
   assert.strictEqual(today.spec.legend.length, 3);
 });
 
+test('zone images: heating power per quarter only for a zone with energy', () => {
+  const c = common();
+  const rows = [];
+  for (let time = c.days.today.start; time + Q <= NOW; time += Q) rows.push({ time, temperature: 21, target: 21.5, low: 19.5, high: 21.5, energy: 125 });
+  const [today] = views.zoneViews(c, { rows, temperature: 21, target: 21.5, input: null });
+  const power = today.spec.series.find((series) => series.axis === 'right');
+  assert.deepStrictEqual([power.slots.length, power.slots[0].value, today.spec.right.unit], [rows.length, 500, 'W']);
+  assert.ok(today.spec.legend.some((item) => item.label === 'Power'));
+  const [none] = views.zoneViews(c, { rows: rows.map((row) => ({ ...row, energy: null })), temperature: 21, target: 21.5, input: null });
+  assert.deepStrictEqual([none.spec.right, none.spec.series.some((series) => series.axis === 'right')], [null, false]);
+});
+
 test('zone images: the past of today from the plan that ran', () => {
   const c = common();
   const input = {

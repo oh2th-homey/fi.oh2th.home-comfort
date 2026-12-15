@@ -425,6 +425,7 @@
     "temperature": "Temperature",
     "target": "Target",
     "band": "Eco-comfort",
+    "power": "Power",
     "price": "Price",
     "outdoor": "Outdoor",
     "water": "Water",
