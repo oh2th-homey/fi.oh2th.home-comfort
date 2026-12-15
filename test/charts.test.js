@@ -132,13 +132,12 @@ test('zone images: history today, the expected target ahead, lower time tomorrow
   assert.ok(past.slots.every((slot) => slot.end <= NOW));
   assert.ok(ahead.dashed && ahead.slots[0].time === NOW);
   assert.strictEqual(measured.points[measured.points.length - 1].time, NOW);
-  // Tomorrow without a plan: a 30-minute peak at 08:00 is eco (the fallback).
-  assert.strictEqual(tomorrow.spec.headline, 'Lower 0:30 h');
+  // Tomorrow: the headline is the day only.
+  assert.strictEqual(tomorrow.spec.headline, 'Tomorrow');
   // With the zone's plan: its lower block of an hour, at comfort - 0.5.
   const start = c.days.tomorrow.start + 32 * Q;
   const blocks = [{ time: start, end: start + 4 * Q, level: 'lower', reason: { code: 'spike', args: {} } }];
   const [, planned] = views.zoneViews(c, { rows, temperature: 21.2, target: 21.5, input: { ...input, blocks } });
-  assert.strictEqual(planned.spec.headline, 'Lower 1:00 h');
   assert.ok(planned.spec.series[1].slots.some((slot) => slot.value === 21));
   assert.strictEqual(tomorrow.spec.empty, null);
   // The strip and legend name the zone's reasons, the tile's texts: without a plan eco at a peak, with it the spike.

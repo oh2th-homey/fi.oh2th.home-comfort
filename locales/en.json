@@ -433,7 +433,6 @@
     "no_prices": "Prices not known yet",
     "no_ready": "No ready time",
     "zone_now": "__temperature__ · target __target__",
-    "zone_tomorrow": "Lower __lower__ h",
     "price_now": "Now __price__",
     "price_average": "Average __price__",
     "outdoor_now": "outdoor __outdoor__",

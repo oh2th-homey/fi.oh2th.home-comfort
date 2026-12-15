@@ -25,7 +25,7 @@ Tomorrow shows **Prices not known yet** until tomorrow's prices arrive (see [Pri
   as its **Reason**: **Price spike** (orange), **Price up** (pink), **Price down** (violet),
   **Storing heat** (lime) or **Colder ahead** (cyan). Before now it shows what the plan was then.
   The legend lists only the reasons that occur in the day.
-- The headline: today the temperature and target now, tomorrow the time in lower blocks.
+- The headline: today the temperature and target now; tomorrow just **Tomorrow**.
 
 ## Home Controller
 
