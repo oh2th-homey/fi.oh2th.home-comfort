@@ -34,7 +34,7 @@ for (const [i, date] of [addDays(today, -1), today, addDays(today, 1)].entries()
     })
   };
 }
-const priced = views.priceSlots({ days: priceDays, timeZone, resolution: 15, model: 'rate_is_highest', pct: 30, minDelta: 0.01 }, now);
+const priced = views.priceSlots({ days: priceDays, timeZone, resolution: 15, model: 'rate_is_highest', pct: 30, minDelta: 0.01, ceiling: 0.14, high: 0.1 }, now);
 // A plan made at the start of today: what ran before now is the past, the rest the plan in use.
 const made = planner.blocks(planner.plan({ slots: priced, now: days.today.start, base: 0 }));
 const past = planner.passed([], made, now, days.today.start);
@@ -44,6 +44,7 @@ const slots = priced.map((slot) => {
   let reason = null;
   if (slot.price !== null && slot.level === 'expensive') reason = 'over_ceiling';
   else if (block && block.level !== 'target') reason = `plan_${block.reason.code}`;
+  else if (slot.price !== null && slot.level === 'high') reason = 'over_high';
   return { ...slot, reason };
 });
 const common = { timeZone, now, imperial: false, labels, currency: '€', days, slots };
