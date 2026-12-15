@@ -169,11 +169,11 @@ test('zone images: the past of today from the plan that ran', () => {
 
 test('controller images: bars and legend from the slot reasons, the tile texts', () => {
   const c = common();
-  c.slots = c.slots.map((slot, i) => ({ ...slot, reason: [null, 'over_ceiling', 'plan_dearer', 'plan_cheaper'][i % 4] }));
+  c.slots = c.slots.map((slot, i) => ({ ...slot, reason: [null, 'over_ceiling', 'plan_dearer', 'plan_cheaper', 'over_high'][i % 5] }));
   const [today] = views.controllerViews(c, { rows: [], outdoor: null, forecast: null });
-  assert.deepStrictEqual(today.spec.legend.map((item) => item.label), ['Price', 'Expensive', 'Price up', 'Price down', 'Outdoor']);
+  assert.deepStrictEqual(today.spec.legend.map((item) => item.label), ['Price', 'Expensive', 'High', 'Price up', 'Price down', 'Outdoor']);
   const colors = new Set(today.spec.series[0].slots.map((slot) => slot.color));
-  assert.deepStrictEqual([...colors].sort(), [charts.COLOR.price, charts.COLOR.expensive, charts.COLOR.priceUp, charts.COLOR.priceDown].sort());
+  assert.deepStrictEqual([...colors].sort(), [charts.COLOR.price, charts.COLOR.expensive, charts.COLOR.priceUp, charts.COLOR.priceDown, charts.COLOR.high].sort());
 });
 
 test('tomorrow without prices says so', () => {

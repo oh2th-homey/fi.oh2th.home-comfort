@@ -875,7 +875,7 @@ module.exports = class controllerDevice extends mainDevice {
 
   /**
    * @description The stored prices as slots, yesterday to tomorrow: the home plan's lower blocks are the peaks (Expensive
-   * now), the home's levels as set, and each slot's reason as the tile gives it (over_ceiling, plan_*, null).
+   * now), the home's levels as set, and each slot's reason as the tile gives it (over_ceiling, plan_*, over_high, null).
    */
   graphPriceSlots(now) {
     const stored = this.getStoreValue('homePlan') || {};
@@ -886,6 +886,7 @@ module.exports = class controllerDevice extends mainDevice {
       let reason = null;
       if (slot.price !== null && slot.level === 'expensive') reason = 'over_ceiling';
       else if (block && block.level !== 'target') reason = `plan_${block.reason.code}`;
+      else if (slot.price !== null && slot.level === 'high') reason = 'over_high';
       return { ...slot, peak, expensive: peak || slot.level === 'expensive', reason };
     });
   }
