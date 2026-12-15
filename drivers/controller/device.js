@@ -19,6 +19,7 @@ const AUTO = 'auto';
 
 // An outdoor sensor not updated for this long counts as unknown.
 const OUTDOOR_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 // The zones' heating power summed, as the controller's own power; it can be excluded in Homey Energy.
 const POWER = 'measure_power';
 const ZONE_POWER = 'measure_power.heating';
@@ -785,7 +786,8 @@ module.exports = class controllerDevice extends mainDevice {
     if (stored && stored.until === until && stored.key === key && !planner.lapsed(stored.blocks, now)) return stored.blocks;
     const previous = stored && stored.key === key ? (stored.blocks || []).filter((block) => block.end > now) : null;
     const blocks = planner.blocks(planner.keepRunning(previous, planner.plan({ slots, now, base: 0 }), now));
-    await this.setStoreValue('homePlan', { until, key, blocks }).catch(this.error);
+    const past = planner.passed(stored && stored.past, stored && stored.blocks, now, now - DAY_MS);
+    await this.setStoreValue('homePlan', { until, key, blocks, past }).catch(this.error);
     return blocks;
   }
 
@@ -873,14 +875,18 @@ module.exports = class controllerDevice extends mainDevice {
 
   /**
    * @description The stored prices as slots, yesterday to tomorrow: the home plan's lower blocks are the peaks (Expensive
-   * now), the home's levels as set.
+   * now), the home's levels as set, and each slot's reason as the tile gives it (over_ceiling, plan_*, null).
    */
   graphPriceSlots(now) {
-    const blocks = (this.getStoreValue('homePlan') || {}).blocks || [];
+    const stored = this.getStoreValue('homePlan') || {};
+    const blocks = [...(stored.blocks || []), ...(stored.past || [])];
     return this.planSlots(now).map((slot) => {
-      const block = planner.current(blocks, slot.time);
-      const peak = slot.price !== null && !!block && block.level === 'lower';
-      return { ...slot, peak, expensive: peak || slot.level === 'expensive' };
+      const block = slot.price === null ? null : planner.current(blocks, slot.time);
+      const peak = !!block && block.level === 'lower';
+      let reason = null;
+      if (slot.price !== null && slot.level === 'expensive') reason = 'over_ceiling';
+      else if (block && block.level !== 'target') reason = `plan_${block.reason.code}`;
+      return { ...slot, peak, expensive: peak || slot.level === 'expensive', reason };
     });
   }
 
