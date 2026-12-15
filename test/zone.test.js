@@ -240,6 +240,12 @@ test('relay enable switch: on while the zone heats at comfort, off in eco, no te
   assert.strictEqual(pipeline.relay({ mode: 'enable', on: true, temperature: 25, target: 21, now: NOW }).on, true);
   assert.strictEqual(pipeline.relay({ mode: 'enable', on: true, temperature: null, target: null, now: NOW }).on, false);
   assert.strictEqual(pipeline.relay({ mode: 'enable', on: false, target: 21, minOffMs: 300000, lastSwitchAt: NOW - 60000, now: NOW }).on, false);
+  // A lower block: off only while the room is at or above the lowered target, on in a cold room, kept in between.
+  const lower = (on, temperature) => pipeline.relay({ mode: 'enable', on, temperature, target: 20.5, lower: true, now: NOW }).on;
+  assert.deepStrictEqual([lower(true, 20.5), lower(false, 12), lower(true, 20.3), lower(false, 20.3), lower(false, 20.2)], [false, true, true, false, true]);
+  // Without a room temperature a lower block leaves it on; eco still turns it off.
+  assert.strictEqual(lower(false, null), true);
+  assert.strictEqual(pipeline.relay({ mode: 'enable', on: true, temperature: 12, target: 19, eco: true, lower: true, now: NOW }).on, false);
 });
 
 test('relay band validation: off must be above on', () => {
