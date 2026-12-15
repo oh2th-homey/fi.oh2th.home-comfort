@@ -29,7 +29,7 @@ goes back to Always eco.
    they are published. Each hour or more gets one of three levels around comfort (or eco when
    nobody is home):
    - **Lower**, by the zone's offset (0.5 °C at first): price spikes, and stretches clearly
-     dearer than the hours around them. Spikes less than an hour or so apart are one block of at
+     more expensive than the hours around them. Spikes less than an hour or so apart are one block of at
      most 4 hours.
    - **Higher**, by the same offset: the cheapest hours before a lower block store the heat the
      zone skips in it, and clearly cheaper stretches heat a little more. With the
@@ -138,13 +138,13 @@ notification.
 Each zone shows a short **Reason** that fits the tile, for example:
 
 - `Home: comfort`, `Out: eco` or `Away: eco`
-- `Lower: spike` or `Higher: storing`
+- `Price spike`, `Price up` or `Storing heat`
 - `Boost to 07:25`
 - `Window open: eco`
 - `No ctrl: last` or `Cold: 12.5 °C` (these come first)
 
 The **Target changed** trigger has the full reason as a token, with the plan's times and what each
-device did, for example `Lower: price spike 07:00-09:00` or `Season off; <device>: fan`. A device
+device did, for example `Price spike 07:00-09:00` or `Season off; <device>: fan`. A device
 that fails turns **Problem** on.
 
-The Home Controller shows the price reason, for example `Normal`, `Lower: spike` or `Expensive`.
+The Home Controller shows the price reason, for example `Normal`, `Price spike` or `Expensive`.

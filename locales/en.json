@@ -158,11 +158,11 @@
     "over_ceiling": "Expensive: over __ceiling__",
     "over_high": "High: over __high__",
     "source_error": "Power by the Hour: __detail__",
-    "plan_spike": "Lower: price spike __from__-__to__",
-    "plan_dearer": "Lower: dearer __from__-__to__",
-    "plan_cheaper": "Higher: cheaper __from__-__to__",
-    "plan_store": "Higher: storing for __from__-__to__",
-    "plan_preheat": "Higher: colder ahead"
+    "plan_spike": "Price spike __from__-__to__",
+    "plan_dearer": "Price up __from__-__to__",
+    "plan_cheaper": "Price down __from__-__to__",
+    "plan_store": "Storing heat for __from__-__to__",
+    "plan_preheat": "Colder ahead"
   },
   "price_short": {
     "none": "No prices",
@@ -171,11 +171,11 @@
     "over_ceiling": "Expensive",
     "over_high": "High",
     "source_error": "Prices: error",
-    "plan_spike": "Lower: spike",
-    "plan_dearer": "Lower: dearer",
-    "plan_cheaper": "Higher: cheaper",
-    "plan_store": "Higher: storing",
-    "plan_preheat": "Higher: colder"
+    "plan_spike": "Price spike",
+    "plan_dearer": "Price up",
+    "plan_cheaper": "Price down",
+    "plan_store": "Storing heat",
+    "plan_preheat": "Colder ahead"
   },
   "zone": {
     "controller_last": "Controller missing: last state",
@@ -200,11 +200,11 @@
     "follow_home": "Follow home until __until__",
     "auxiliary": "Auxiliary: eco",
     "auxiliary_needed": "Auxiliary needed: comfort",
-    "plan_spike": "Lower: price spike __from__-__to__",
-    "plan_dearer": "Lower: dearer __from__-__to__",
-    "plan_cheaper": "Higher: cheaper __from__-__to__",
-    "plan_store": "Higher: storing for __from__-__to__",
-    "plan_preheat": "Higher: colder ahead"
+    "plan_spike": "Price spike __from__-__to__",
+    "plan_dearer": "Price up __from__-__to__",
+    "plan_cheaper": "Price down __from__-__to__",
+    "plan_store": "Storing heat for __from__-__to__",
+    "plan_preheat": "Colder ahead"
   },
   "zone_short": {
     "controller_last": "No ctrl: last",
@@ -229,11 +229,11 @@
     "follow_home": "Follows to __until__",
     "auxiliary": "Auxiliary: eco",
     "auxiliary_needed": "Aux: comfort",
-    "plan_spike": "Lower: spike",
-    "plan_dearer": "Lower: dearer",
-    "plan_cheaper": "Higher: cheaper",
-    "plan_store": "Higher: storing",
-    "plan_preheat": "Higher: colder"
+    "plan_spike": "Price spike",
+    "plan_dearer": "Price up",
+    "plan_cheaper": "Price down",
+    "plan_store": "Storing heat",
+    "plan_preheat": "Colder ahead"
   },
   "member": {
     "heating_device_cooling": "off (heating only)",

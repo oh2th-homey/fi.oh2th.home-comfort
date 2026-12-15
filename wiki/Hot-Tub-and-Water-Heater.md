@@ -225,7 +225,7 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    temperature in the hold ends).
 4. **Storing heat** (Hot Tub): between ready times, and while the prices of the next main heating
    aren't known yet, it may heat on a cheap night, at most to the target temperature, so that its filter
-   cycles need less heating at dearer prices later. Only on prices already known, only when it
+   cycles need less heating at higher prices later. Only on prices already known, only when it
    cuts the filter cycles' heating cost by at least a fifth, never over **Expensive above**, and
    only once the temperature its filter cycles heat to has been learned. Silent, like pre-heating.
 5. **Latest safe start**: when waiting longer would miss the ready time, it heats now, whatever

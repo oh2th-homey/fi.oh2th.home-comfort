@@ -30,7 +30,7 @@ The controller holds what all zones share. You can add only one.
   controller's heating power.
 - [Graphs](Graphs) of today and tomorrow: the prices and the outdoor temperature.
 - **Reason**: why the price is expensive or not, in short so it fits the tile, the strongest first:
-  `Expensive` (over Expensive above), `Lower: spike` (a price spike in the home's plan), `High`
+  `Expensive` (over Expensive above), `Price spike` (a price spike in the home's plan), `High`
   (over High above) or `Normal`; `Prices: error` when Power by the Hour can't be read.
 
 ### Other heating meters
