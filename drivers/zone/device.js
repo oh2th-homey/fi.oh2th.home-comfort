@@ -77,6 +77,7 @@ module.exports = class zoneDevice extends mainDevice {
     // Member capabilities whose subscription failed, retried every 5 minutes.
     this.failedSubscriptions = [];
     this.decision = null;
+    this.expensive = false;
     this.issues = [];
     this.lastShared = this.getStoreValue('lastShared') || null;
     this.memberState = this.getStoreValue('memberState') || {};
@@ -754,6 +755,7 @@ module.exports = class zoneDevice extends mainDevice {
       level = decision.level;
     }
     this.decision = decision;
+    this.expensive = shared.priceLevel === 'expensive';
     if (decision.outdoorAllowed !== this.getStoreValue('outdoorAllowed')) await this.setStoreValue('outdoorAllowed', decision.outdoorAllowed).catch(this.error);
     if (decision.auxiliaryComfort !== this.getStoreValue('auxiliaryComfort')) await this.setStoreValue('auxiliaryComfort', decision.auxiliaryComfort).catch(this.error);
 
@@ -764,7 +766,7 @@ module.exports = class zoneDevice extends mainDevice {
 
     // Target now only while a member aims at it, e.g. not while an A/C runs its fan in eco.
     const lastModes = Object.fromEntries(Object.entries(this.memberState).map(([id, st]) => [id, st.mode]));
-    const aiming = pipeline.aimsAtTarget(decision, this.getMembers(), { temperature: this.getCapabilityValue(TEMPERATURE), lastModes });
+    const aiming = pipeline.aimsAtTarget(decision, this.getMembers(), { temperature: this.getCapabilityValue(TEMPERATURE), lastModes, expensive: this.expensive === true });
     const target = aiming ? round1(decision.target) : null;
     const reason = this.reasonText();
     const changed = target !== null && target !== this.getCapabilityValue(TARGET);
@@ -1045,9 +1047,10 @@ module.exports = class zoneDevice extends mainDevice {
           on,
           temperature: this.getCapabilityValue(TEMPERATURE),
           target,
-          // An enable relay is off in eco; in a lower block only while the room is warm enough.
+          // An enable relay is off in eco and at Expensive; in a lower block only while the room is warm enough.
           eco: this.decision.eco === true,
           lower: this.decision.level === 'lower',
+          expensive: this.expensive === true,
           heating: true,
           mode: member.relayMode === 'enable' ? 'enable' : 'thermostat',
           onBelow: typeof member.relayOnBelow === 'number' ? member.relayOnBelow : pipeline.RELAY_ON_BELOW,
