@@ -21,6 +21,8 @@ Tomorrow shows **Prices not known yet** until tomorrow's prices arrive (see [Pri
   at, from the zone's rules and the known prices, with the occupancy, season and setpoints as
   they are now. It changes when they change.
 - **Eco-comfort** (shaded): the band between eco and comfort.
+- **Power** (light grey, right scale, today only): the zone's average heating power of each
+  quarter, for zones with a power meter.
 - The strip under the graph shows the zone's own price reason for each slot, with the same words
   as its **Reason**: **Price spike** (orange), **Price up** (pink), **Price down** (violet),
   **Storing heat** (lime) or **Colder ahead** (cyan). Before now it shows what the plan was then.
