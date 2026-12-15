@@ -35,7 +35,9 @@ These are on the configure page, when adding the zone or in Repair.
 - **Between seasons** (air conditioners with fan): off or fan while the season is Off.
 - **Relay controls**: **Room temperature** switches the relay by the room temperature and the
   relay band. **Heating on/off** is for a heater with its own thermostat: the relay is on at
-  comfort and off in eco. No sensor is needed for this.
+  comfort and off in eco. No sensor is needed for this. In a **Lower** block of the plan the
+  relay is off only while the room is at or above the lowered target, so a cold room keeps its
+  heat; without a room sensor Lower blocks leave it on.
 - **Relay band**: **On below target by** and **Off at target plus**, in °C. With the default 0.3
   and 0.3 and a 21 °C target, the relay switches on at 20.7 °C and off at 21.3 °C. A negative
   off value switches off below the target. Use it for a heater that should only help the main

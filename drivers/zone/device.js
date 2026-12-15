@@ -1045,8 +1045,9 @@ module.exports = class zoneDevice extends mainDevice {
           on,
           temperature: this.getCapabilityValue(TEMPERATURE),
           target,
-          // An enable relay is off in eco and in a lower block.
-          eco: this.decision.eco === true || this.decision.level === 'lower',
+          // An enable relay is off in eco; in a lower block only while the room is warm enough.
+          eco: this.decision.eco === true,
+          lower: this.decision.level === 'lower',
           heating: true,
           mode: member.relayMode === 'enable' ? 'enable' : 'thermostat',
           onBelow: typeof member.relayOnBelow === 'number' ? member.relayOnBelow : pipeline.RELAY_ON_BELOW,
