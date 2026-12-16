@@ -161,6 +161,11 @@ test('readyEstimate: from now while heating, from the start while waiting, now w
   const waiting = water.readyEstimate({ now, temperature: 35, target: 37, outdoor: 0, model: LEARNED, demand: false, nextStart: now + 2 * H });
   assert.strictEqual(waiting.minutes, null);
   assert.ok(waiting.readyAt > now + 2 * H + heating.minutes * 60000);
+  // Above target now but cooled below it by a start hours away: ready after the start.
+  const cooled = water.readyEstimate({ now, temperature: 37.5, target: 37, outdoor: 0, model: LEARNED, demand: false, nextStart: now + 12 * H });
+  assert.ok(cooled.readyAt > now + 12 * H);
+  // Still at target at a start soon: ready now.
+  assert.strictEqual(water.readyEstimate({ now, temperature: 39, target: 37, outdoor: 0, model: LEARNED, demand: false, nextStart: now + Q }).readyAt, now);
 });
 
 test('meanPrice: the known prices of the quarters overlapping the time', () => {
