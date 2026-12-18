@@ -1068,6 +1068,20 @@ test('decide: water still at ready the evening before is no reason to tell a nig
   assert.ok(news[0][1] > 30 && news[0][2] >= 40, JSON.stringify(news));
 });
 
+test('optimise: a continuous heating reaches ready in the last quarter before Ready ahead, not earlier (issue #68)', () => {
+  // 30.4 °C at 11:45, ready by 17:45, use to 19:30; the afternoon prices of a real day.
+  const day = midnight(TZ, '2026-12-18');
+  const prices = [0.0887, 0.1125, 0.1021, 0.0942, 0.0752, 0.0936, 0.0887, 0.0723, 0.0628, 0.0772, 0.0753, 0.0753, 0.0767, 0.079, 0.0784, 0.0861,
+    0.0925, 0.0845, 0.0873, 0.0877, 0.0896, 0.0856, 0.0828, 0.0817, 0.0763, 0.074, 0.0743, 0.0739, 0.0726, 0.0721, 0.0698];
+  const quarters = prices.map((price, i) => ({ start: day + 11.75 * H + i * Q, price }));
+  const m = water.model({ heatRate: 1.74, loss: 0.0125, heatHours: 100, idleHours: 400 });
+  const plan = water.optimise({ temperature: 30.4, outdoor: 1, m, quarters, useList: [{ start: day + 17.75 * H, end: day + 19.5 * H }], keep: null, ready: 37, max: 40, powerW: 2675, heatingNow: false });
+  // Quarter 23 starts 17:30, 24 at 17:45.
+  assert.ok(plan.temps[23] < 37 && plan.temps[24] >= 37 && plan.temps[24] < 37.4, JSON.stringify(plan.temps.slice(20, 26)));
+  // During the use, within the hold band.
+  assert.ok(plan.temps.slice(25).every((t) => t >= 36.5), JSON.stringify(plan.temps.slice(25)));
+});
+
 test('inUse: during a use and 30 minutes after it, not before', () => {
   const list = [{ start: 18 * H, end: 19.5 * H }];
   assert.strictEqual(water.inUse(list, 17.9 * H), false);
