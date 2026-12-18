@@ -1040,6 +1040,34 @@ test('decide: a tub heated hours ahead of ready is pre-heating; only heating tha
   assert.ok(late[0][1] <= 13.25 && late[1][1] >= 15.5, JSON.stringify(late));
 });
 
+test('decide: water still at ready the evening before is no reason to tell a night pre-heating as planned', () => {
+  // 37.1 °C at 19:30 (ready 37), bath 18:00 the next day; cheap 02-07 and 15-18.
+  const day = midnight(TZ, '2026-12-18');
+  const tub = { keep: null, ready: 37, max: 40, powerW: 2700, model: { heatRate: 1.74, loss: 0.0125, heatHours: 100, idleHours: 400 }, outdoor: 2, useList: [{ start: day + 42 * H, end: day + 43.5 * H }], usePriceSkips: false };
+  const quarters = Array.from({ length: 4 * 30 }, (_, i) => {
+    const start = day + 19.5 * H + i * Q;
+    const h = ((start - day) / H) % 24;
+    return { start, price: h >= 2 && h < 7 ? 0.07 : h >= 15 && h < 18 ? 0.09 : 0.12 };
+  });
+  let t = 37.1;
+  let heatingNow = false;
+  const told = {};
+  const news = [];
+  for (let now = day + 19.5 * H; now < day + 42 * H; now += Q) {
+    const r = water.decide({ ...tub, now, temperature: t, heatingNow, quarters: quarters.filter((q) => q.start >= now) });
+    const said = water.heatingNews(now, r, told);
+    if (said) {
+      told[said] = r.use.start;
+      news.push([said, (now - day) / H, (r.mainStart - day) / H]);
+    }
+    heatingNow = r.demand;
+    t += (r.demand ? 1.74 - 0.0125 * (t - 2) : -0.0125 * (t - 2)) / 4;
+  }
+  // Planned after the night pre-heating, for the afternoon heating that ends in the hold; then started.
+  assert.deepStrictEqual(news.map(([said]) => said), ['planned', 'started']);
+  assert.ok(news[0][1] > 30 && news[0][2] >= 40, JSON.stringify(news));
+});
+
 test('inUse: during a use and 30 minutes after it, not before', () => {
   const list = [{ start: 18 * H, end: 19.5 * H }];
   assert.strictEqual(water.inUse(list, 17.9 * H), false);

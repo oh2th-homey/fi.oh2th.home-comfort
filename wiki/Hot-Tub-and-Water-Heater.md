@@ -321,7 +321,7 @@ so on a day with a filter cycle before the ready time, heating starts later or n
 - Triggers **Heating planned** (once per ready time, when the start of heating for it is known, at most a
   day ahead, not before 10:00 so it doesn't wake anyone; the plan may still change with prices; a Hot Tub waits
   until the prices of its main heating are known, so a ready time skipped for its price is never planned first, and tells the start of its main heating, after any
-  pre-heating in cheap hours before it; not while the price is over the ceiling, when nothing is planned) and **Heating started for a ready time** (once per
+  pre-heating in cheap hours before it, also when the water is still at ready from earlier; not while the price is over the ceiling, when nothing is planned) and **Heating started for a ready time** (once per
   ready time, when the main heating for it starts, also after **Heating ready** was turned on by hand;
   not for pre-heating in cheap hours, nor when it heats again after the water was ready). Use
   **Heating started for a ready time**, not **Heating demand started**, for messages and indicator
