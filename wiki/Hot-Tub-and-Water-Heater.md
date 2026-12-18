@@ -208,8 +208,10 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    you need it. A Hot Tub's heating demand stays on through the whole hold, so the tub's own
    thermostat keeps the target temperature and **Heating demand stopped** (back to rest) runs only
    when the hold ends. Before the ready time the plan may still heat on above the target
-   temperature in cheap quarters (heat stored for the bath), so the water can be ready a little
-   before **Ready ahead**. When that heating ends, **Heating demand started** runs again with the
+   temperature in cheap quarters (heat stored for the bath), so the water can be ready before
+   **Ready ahead** when the quarters just before it are dearer. During the bath the plan lets the
+   water fall to 0.5 °C below the target (the hold's band), so on other days it reaches the target
+   in the last quarter before **Ready ahead** and heats a little above it for the bath. When that heating ends, **Heating demand started** runs again with the
    target temperature, so the tub holds that and not the higher one.
 3. **Before a ready time** it picks the cheapest quarters, counting the heat lost while waiting. Until
    it has learned the heating curve (about a day or two of heating and waiting), it heats only
