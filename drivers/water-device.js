@@ -5,6 +5,8 @@ const mainDevice = require('./main-device');
 const water = require('../lib/water');
 const views = require('../lib/views');
 
+const { STILL_MS, QUARTER_MS } = water;
+
 // On/off is the heating demand; the mode decides how: auto (the device), heat (holds ready) or off.
 const DEMAND = 'onoff';
 const MODE = 'thermostat_mode';
@@ -12,7 +14,7 @@ const MODES = ['auto', 'heat', 'off'];
 const READY = 'heating_ready';
 const STATE = 'enum_water_state';
 // Reasons while the water is held at ready for a use (lib/water.js decide).
-const READY_CODES = ['ready', 'in_use', 'in_use_heat', 'ready_hold', 'ready_hold_heat'];
+const READY_CODES = ['ready', ...water.HOLD_CODES];
 const SURROUNDINGS = 'measure_temperature.ambient';
 const POWER = 'measure_power';
 const TEMPERATURE = 'measure_temperature';
@@ -32,13 +34,10 @@ const MAX_HEAT_HOURS = 3;
 // Heating starts the circulation: a sensor in the water first jumps to the mixed temperature. A heating segment is
 // measured from this long after the start, so mixing is not learned as heating.
 const SETTLE_MS = 15 * 60000;
-// After this long without heating the water counts as standing still: it is planned with the learned mixing drop.
-const STILL_MS = 60 * 60000;
 // A heating stop this soon after the app switched the heater switch off was the app, not the heater's thermostat.
 const SWITCHED_OFF_MS = 3 * 60000;
 // The graphs' log of the water temperature and heating per quarter (issue #12) keeps this long.
 const GRAPH_LOG_MS = 26 * 60 * 60 * 1000;
-const QUARTER_MS = 15 * 60000;
 
 /**
  * Shared device base of the Hot Tub and the Water Heater (issue #1): reads the water temperature, the surroundings and
@@ -50,7 +49,7 @@ module.exports = class waterDevice extends mainDevice {
    * @description Surroundings when no sensor gives them: overridden per driver.
    */
   fallbackSurroundings() {
-    return 5;
+    return water.UNKNOWN_SURROUNDINGS;
   }
 
   async onInitDevice() {
@@ -60,6 +59,7 @@ module.exports = class waterDevice extends mainDevice {
     this.sourceListeners = {};
     this.segment = this.getStoreValue('segment') || null;
     this.still = this.getStoreValue('still') || null;
+    this.power = { heatW: this.getStoreValue('powerW'), baseW: this.getStoreValue('baseW') };
     // The problem check's demand state from before a restart (#47), when recent.
     this.demandSince = water.restoreDemand(this.getStoreValue('demandSince'), Date.now());
     this.demandSaved = this.demandSince;
@@ -330,6 +330,7 @@ module.exports = class waterDevice extends mainDevice {
     if (local.minutes % 5 === 0) await this.subscribeSources();
     await this.track(now.getTime());
     await this.logGraph(now.getTime(), local.minutes % 15 === 0);
+    if (local.minutes % 15 === 0) await this.savePower();
     if (local.minutes % PLAN_MINUTES === 0) {
       await this.planBlock(now.getTime());
       await this.plan(now.getTime());
@@ -481,8 +482,7 @@ module.exports = class waterDevice extends mainDevice {
       await this.setValue(POWER, watts);
       // The power levels, learned from the meter: heating and the base load (circulation pump).
       const learned = water.learnPower(this.powerStore(), watts, this.ratedSetting());
-      if (learned.heatW !== this.getStoreValue('powerW')) await this.setStoreValue('powerW', learned.heatW).catch(this.error);
-      if (learned.baseW !== this.getStoreValue('baseW')) await this.setStoreValue('baseW', learned.baseW).catch(this.error);
+      this.power = { heatW: learned.heatW, baseW: learned.baseW };
       this.showPower();
     }
   }
@@ -550,6 +550,13 @@ module.exports = class waterDevice extends mainDevice {
   }
 
   /**
+   * @description The surroundings' forecast [[ms, °C], …], null when there is none (overridden).
+   */
+  surroundingsForecast() {
+    return null;
+  }
+
+  /**
    * @description Heater power (W) from the meter. Meters report small negative values at idle (noise): read them as 0,
    * not as missing, or the capability flips 0 → empty → 0 and Homey's "power dropped below" cards run while idle.
    */
@@ -559,9 +566,6 @@ module.exports = class waterDevice extends mainDevice {
     return Math.max(0, Math.round(value));
   }
 
-  /**
-   * @description Heater power (W) from the settings, used until the meter has shown heating.
-   */
   /**
    * @description The price per kWh over which a ready time is skipped (the heating for it, or the ready time itself);
    * null = always heat. Here the device's Price limit setting; the Hot Tub uses the home's Expensive above.
@@ -579,12 +583,27 @@ module.exports = class waterDevice extends mainDevice {
     return true;
   }
 
+  /**
+   * @description Heater power (W) from the settings, used until the meter has shown heating.
+   */
   ratedSetting() {
     return this.getSetting('heater_power') || 3000;
   }
 
+  /**
+   * @description The power levels learned from the meter, kept in memory (savePower writes them).
+   */
   powerStore() {
-    return { heatW: this.getStoreValue('powerW'), baseW: this.getStoreValue('baseW') };
+    return this.power || {};
+  }
+
+  /**
+   * @description Write the learned power levels when they changed.
+   */
+  async savePower() {
+    const { heatW, baseW } = this.power;
+    if (typeof heatW === 'number' && heatW !== this.getStoreValue('powerW')) await this.setStoreValue('powerW', heatW).catch(this.error);
+    if (typeof baseW === 'number' && baseW !== this.getStoreValue('baseW')) await this.setStoreValue('baseW', baseW).catch(this.error);
   }
 
   /**
@@ -805,9 +824,6 @@ module.exports = class waterDevice extends mainDevice {
   }
 
   /**
-   * @description The learned curve in the device settings (labels).
-   */
-  /**
    * @description The mixing drop as shown: per standing time where learned, e.g. "1-2 h 0.3, 8+ h 1.2 °C", else overall.
    */
   mixText(m) {
@@ -820,6 +836,9 @@ module.exports = class waterDevice extends mainDevice {
     return `${bins.map((bin) => `${range(bin)} ${m.mixBins[bin].drop.toFixed(1)}`).join(', ')} °C`;
   }
 
+  /**
+   * @description The learned curve in the device settings (labels).
+   */
   async showModel(stored) {
     const m = water.model(stored);
     const learned = water.confident(m) ? this.homey.__('water.model.learned') : this.homey.__('water.model.learning', { hours: Math.round(m.heatHours * 10) / 10 });
@@ -968,8 +987,12 @@ module.exports = class waterDevice extends mainDevice {
    * @description Decide the heating demand now (lib/water.js decide) and show it.
    */
   async plan(now = Date.now()) {
-    if (this.planning) return;
+    if (this.planning) {
+      this.planAgain = true;
+      return;
+    }
     this.planning = true;
+    this.planAgain = false;
     try {
       const settings = this.getSettings();
       const mode = this.mode();
@@ -998,6 +1021,7 @@ module.exports = class waterDevice extends mainDevice {
         now,
         temperature,
         outdoor: this.surroundingsTemperature(),
+        forecast: this.surroundingsForecast(now),
         model: this.getStoreValue('model'),
         quarters,
         useList: this.useList(now),
@@ -1073,6 +1097,8 @@ module.exports = class waterDevice extends mainDevice {
       this.error(`${this.getName()} - plan - ${error}`);
     } finally {
       this.planning = false;
+      // Asked for while planning: once more, with what changed meanwhile.
+      if (this.planAgain) this.setTimer('plan', () => this.plan(), 500);
     }
   }
 
@@ -1172,6 +1198,7 @@ module.exports = class waterDevice extends mainDevice {
       temperature: this.planTemperature(now),
       target,
       outdoor: this.surroundingsTemperature(),
+      forecast: this.surroundingsForecast(now),
       model: this.getStoreValue('model'),
       demand: result.demand,
       nextStart: result.nextStart,

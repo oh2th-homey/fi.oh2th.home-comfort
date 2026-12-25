@@ -534,6 +534,51 @@ test('decide: a tub holds an accepted use to its end over the price ceiling', ()
   assert.strictEqual(at(start + Q, { hold: false, temperature: 36 }).reason.code, 'over_ceiling');
 });
 
+test('decide: what is left of the quarter going on counts, so the start does not move at its end', () => {
+  const start = midnight(TZ, '2026-11-20') + 18 * H;
+  const at = (minutes, extra = {}) => {
+    const now = start - minutes * 60000;
+    const quarters = Array.from({ length: 40 }, (_, i) => ({ start: Math.floor(now / Q) * Q + i * Q, price: 0.1 }));
+    return water.decide({ ...base, keep: null, ready: 37.5, temperature: 37.3, outdoor: 5, now, quarters, useList: [{ start, end: start + 1.5 * H }], usePriceSkips: false, timeZone: TZ, topUp: true, ...extra });
+  };
+  assert.strictEqual(at(46).nextStart, at(45).nextStart);
+  // No start hours ahead because a short rest of a quarter is cheap.
+  assert.strictEqual(at(145, { temperature: 36.5 }).demand, false);
+});
+
+test('decide: Hold before shorter than Ready ahead still has a main heating and ready before the use', () => {
+  const start = midnight(TZ, '2026-11-20') + 18 * H;
+  const at = (minutes, extra = {}) => {
+    const now = start - minutes * 60000;
+    const quarters = Array.from({ length: 40 }, (_, i) => ({ start: now + i * Q, price: 0.1 }));
+    return water.decide({ ...base, keep: null, ready: 37.5, temperature: 35, outdoor: 5, now, quarters, useList: [{ start, end: start + 1.5 * H }], usePriceSkips: false, timeZone: TZ, topUp: true, holdBefore: 0, readyAhead: 15, ...extra });
+  };
+  assert.ok(at(180).mainStart < start - H);
+  assert.strictEqual(at(15, { temperature: 37.5, startedFor: start }).reason.code, 'ready_hold');
+});
+
+test('decide: a tub has one price rule: warm water is never skipped for its price, a main heating over the limit is', () => {
+  const start = midnight(TZ, '2026-11-20') + 18 * H;
+  const now = start - 2 * H;
+  const quarters = Array.from({ length: 40 }, (_, i) => ({ start: now + i * Q, price: 0.1 }));
+  const opts = { ...base, keep: null, ready: 37.5, temperature: 37, outdoor: 5, now, quarters, useList: [{ start, end: start + 1.5 * H }], timeZone: TZ, priceLimit: 0.05 };
+  // Warm for the use already: never skipped for a tub, whatever the plan's own mean price.
+  assert.strictEqual(water.decide({ ...opts, temperature: 37.6, usePriceSkips: false, topUp: true }).skip, false);
+  assert.strictEqual(water.decide({ ...opts, usePriceSkips: false }).skip, true);
+});
+
+test('decide: the surroundings follow the forecast', () => {
+  const now = midnight(TZ, '2026-11-20');
+  const start = now + 18 * H;
+  const quarters = Array.from({ length: 96 }, (_, i) => ({ start: now + i * Q, price: 0.1 }));
+  const plan = (forecast) => water.decide({ ...base, keep: null, ready: 37, temperature: 34, outdoor: 5, now, quarters, useList: [{ start, end: start + 1.5 * H }], usePriceSkips: false, timeZone: TZ, forecast });
+  const hourly = (to) => Array.from({ length: 48 }, (_, i) => [now + i * H, 2 + (to - 2) * Math.min(1, i / 12)]);
+  // The forecast's own level (2 now, the sensor reads 5) doesn't count, only how it moves.
+  assert.strictEqual(plan(hourly(2)).mainStart, plan(null).mainStart);
+  assert.ok(plan(hourly(-18)).mainStart < plan(null).mainStart);
+  assert.ok(plan(hourly(20)).mainStart > plan(null).mainStart);
+});
+
 test('heatTarget: the highest the plan heats to in this run for cheap hours, the ready temperature otherwise', () => {
   const plan = { heat: [true, true, true, false, true], temps: [36, 37.2, 38.4, 39.5, 39.3] };
   assert.strictEqual(water.heatTarget({ demand: true, reason: { code: 'heating' }, plan }, 37, 40), 39.5);
@@ -1768,7 +1813,7 @@ test('isStill: by the flow and the saved still stretch; after a restart the save
   assert.strictEqual(water.isStill({ flow: null, meter: false, heating: false, stillSince: null }, now), true);
 });
 
-test('mixDropFor: by standing time; a range not learned ramps the overall drop up over 8 hours', () => {
+test('mixDropFor: by standing time, straight between the ranges; a range not learned ramps the overall drop up over 8 hours', () => {
   const m = { mixDrop: 1.1, mixCount: 11 };
   assert.strictEqual(water.mixDropFor(m, 0.5), 0);
   assert.ok(Math.abs(water.mixDropFor(m, 1.5) - (1.1 * 1.5) / 8) < 1e-9);
@@ -1777,7 +1822,10 @@ test('mixDropFor: by standing time; a range not learned ramps the overall drop u
   // Learned ranges win.
   const learned = { ...m, mixBins: { 1: { drop: 0.3, count: 1 }, 8: { drop: 1.4, count: 3 } } };
   assert.strictEqual(water.mixDropFor(learned, 1.5), 0.3);
-  assert.strictEqual(water.mixDropFor(learned, 10), 1.4);
+  assert.strictEqual(water.mixDropFor(learned, 12), 1.4);
+  assert.strictEqual(water.mixDropFor(learned, Infinity), 1.4);
+  // No jump where a range ends.
+  for (const h of [2, 4, 8]) assert.ok(Math.abs(water.mixDropFor(learned, h) - water.mixDropFor(learned, h - 0.01)) < 0.01);
   assert.ok(Math.abs(water.mixDropFor(learned, 3) - (1.1 * 3) / 8) < 1e-9);
 });
 
