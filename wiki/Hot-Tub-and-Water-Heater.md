@@ -223,9 +223,8 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    silent: **Heating started for a ready time** runs when the main heating starts. The main heating is
    the last heating before the ready time, when it ends within **Hold before** of it. Heating that ends
    earlier, for example from morning to mid-afternoon for an evening bath, is pre-heating; when the
-   water then only cools to the target temperature, nothing heats near the ready time and only
-   **Ready reached** runs (as the hold starts, or when heating that goes on above the target
-   temperature in the hold ends).
+   water then only cools to the target temperature, a short top-up just before **Ready ahead** is the
+   main heating: **Heating started for a ready time** runs as it starts and **Ready reached** as it ends.
 4. **Storing heat** (Hot Tub): between ready times, and while the prices of the next main heating
    aren't known yet, it may heat on a cheap night, at most to the target temperature, so that its filter
    cycles need less heating at higher prices later. Only on prices already known, only when it
@@ -237,6 +236,9 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    heater (80 %) and faster heat loss while heating (125 %) than learned; this margin shrinks as
    heating and waiting are seen, and after about 6 hours of heating and 24 hours of waiting it
    times by the learned curve.
+   The plan heats in whole quarters. A Hot Tub starts its main heating partway through the first one
+   when that is early enough, so the water is ready close to **Ready ahead**, usually within 10 minutes
+   before it.
 
 In standing water the warm water rises, so a sensor near the surface reads high until the
 circulation mixes the water. The device plans still water with the reading minus this **mixing
