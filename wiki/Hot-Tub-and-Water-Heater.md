@@ -332,6 +332,11 @@ so on a day with a filter cycle before the ready time, heating starts later or n
   On **Heating planned**, **Expected start** and **Expected ready** are the start and end of the main
   heating (also **End**, **Minutes** and its mean **Price**), not the estimate shown on the device,
   which after pre-heating may already be Now.
+  A Hot Tub that is already warm enough gets a short top-up in the last quarter before **Ready
+  ahead**, for example 17:30 - 17:45 for 18:00, so **Heating started for a ready time** and then
+  **Ready reached** run before every ready time. The water may go a little over the target
+  temperature, never over **Maximum**. There is no top-up while the price is over the ceiling or when
+  the ready time is skipped.
 - Trigger **Ready reached**, once per ready time when the water first reaches the target temperature,
   with the **Ready time**, **Ready until**, **Water temperature** and **Target temperature**. Good for
   a "the tub is ready" message: it doesn't repeat when the water dips and is reheated during use.
