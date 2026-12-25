@@ -483,6 +483,36 @@ test('decide: a tub already warm for a ready time gets a top-up: heating starts,
   assert.strictEqual(at(17.5, { topUp: false }).reason.code, 'ready_hold');
 });
 
+test('decide: a tub is ready at most 10 minutes before Ready ahead at a flat price, never late', () => {
+  const use = { start: midnight(TZ, '2026-11-20') + 18 * H, end: midnight(TZ, '2026-11-20') + 19.5 * H };
+  const CHECK = 5 * 60000;
+  for (const from of [35.3, 36.2, 36.5, 36.8, 37, 37.2]) {
+    let t = from;
+    let heatingNow = false;
+    let startedFor = null;
+    let topUpFor = null;
+    let readyAt = null;
+    for (let now = use.start - 2.5 * H; now < use.start && readyAt === null; now += CHECK) {
+      const quarters = Array.from({ length: 18 }, (_, i) => ({ start: Math.floor(now / Q) * Q + i * Q, price: 0.1 }));
+      const temperature = Math.round(t * 10) / 10;
+      const result = water.decide({ ...base, keep: null, ready: 37.5, temperature, outdoor: 5, now, quarters, useList: [use], usePriceSkips: false, timeZone: TZ, topUp: true, heatingNow, startedFor, topUpFor });
+      if (water.heatingNews(now, result, { started: startedFor }) === 'started') startedFor = use.start;
+      if (result.topUp) topUpFor = use.start;
+      if (water.readyNews(result, null)) readyAt = now;
+      heatingNow = result.demand;
+      t += ((heatingNow ? LEARNED.heatRate : 0) - LEARNED.loss * (t - 5)) * (CHECK / H);
+    }
+    const early = (use.start - 15 * 60000 - readyAt) / 60000;
+    assert.strictEqual(startedFor, use.start, `${from}: started`);
+    assert.ok(readyAt !== null && early >= 0 && early <= 10, `${from}: ready ${early} min before Ready ahead`);
+  }
+  // The last quarters dearer: the start in the cheaper quarter isn't delayed.
+  const now = use.start - 1.25 * H;
+  const dear = Array.from({ length: 18 }, (_, i) => ({ start: now + i * Q, price: i < 2 ? 0.01 : 1 }));
+  const cheap = water.decide({ ...base, keep: null, ready: 37.5, temperature: 36.8, outdoor: 5, now, quarters: dear, useList: [use], usePriceSkips: false, timeZone: TZ, topUp: true });
+  assert.strictEqual(cheap.demand, true);
+});
+
 test('heatTarget: the highest the plan heats to in this run for cheap hours, the ready temperature otherwise', () => {
   const plan = { heat: [true, true, true, false, true], temps: [36, 37.2, 38.4, 39.5, 39.3] };
   assert.strictEqual(water.heatTarget({ demand: true, reason: { code: 'heating' }, plan }, 37, 40), 39.5);
