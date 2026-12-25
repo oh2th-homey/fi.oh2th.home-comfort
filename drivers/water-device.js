@@ -1018,6 +1018,9 @@ module.exports = class waterDevice extends mainDevice {
         readyAhead: settings.ready_ahead,
         reachedFor: this.getStoreValue('reachedFor'),
         skippedFor: this.getStoreValue('skipAnnounced'),
+        topUp: !this.heatsToFull(),
+        startedFor: this.getStoreValue('startedTold'),
+        topUpFor: this.getStoreValue('topUpFor'),
         filters: this.filterList(now),
         filterTarget: this.filterTarget(),
         // A water heater heats to full on its own thermostat: nothing to hold through the use.
@@ -1039,6 +1042,7 @@ module.exports = class waterDevice extends mainDevice {
       if (manual.manual !== this.getStoreValue('manual')) await this.setStoreValue('manual', manual.manual).catch(this.error);
       await this.announceSkip(decided);
       const { result } = manual;
+      if (result.topUp && result.demand && this.getStoreValue('topUpFor') !== result.use.start) await this.setStoreValue('topUpFor', result.use.start).catch(this.error);
       const shown = water.shownReason(result, now);
       let reason = this.reasonText(shown);
       let short = this.reasonText(shown, true);

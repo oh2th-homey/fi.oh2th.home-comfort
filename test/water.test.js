@@ -215,6 +215,16 @@ test('decide: when learned, pre-heats in cheap quarters and waits in expensive o
   assert.ok(morning.expected >= 38);
 });
 
+test('decide: a start planned after the next use is not given as its start', () => {
+  const day = midnight(TZ, '2026-11-13');
+  const now = day + 14 * H;
+  const useList = [18, 42].map((h) => ({ start: day + h * H, end: day + (h + 1) * H }));
+  const plan = water.decide({ ...base, now, temperature: 39.5, outdoor: 0, quarters: dayPrices(now), useList });
+  assert.strictEqual(plan.demand, false);
+  assert.ok(plan.nextStart > useList[0].start);
+  assert.deepStrictEqual(plan.reason, { code: 'waiting', args: { ready: useList[0].start, start: null } });
+});
+
 test('decide: never plans above max, never lets the water fall below keep', () => {
   const day = midnight(TZ, '2026-11-13');
   const now = day + 2 * H;
@@ -367,6 +377,7 @@ test('heatingNews: planned once up to a day ahead, started once when heating for
   assert.strictEqual(water.heatingNews(now, waiting, {}, 10 * 60), 'planned');
   assert.strictEqual(water.heatingNews(now, { ...waiting, nextStart: now + 25 * H }, {}), null);
   assert.strictEqual(water.heatingNews(now, { ...waiting, nextStart: null }, {}), null);
+  assert.strictEqual(water.heatingNews(now, { ...waiting, nextStart: 28 * H }, {}), null);
   assert.strictEqual(water.heatingNews(now, { ...waiting, skip: true }, {}), null);
   // Held by the price ceiling: no plan yet, a tub's main start would only be the latest safe start.
   assert.strictEqual(water.heatingNews(now, { ...waiting, nextStart: null, mainStart: 15 * H, plan: null, reason: { code: 'over_ceiling' } }, {}), null);
@@ -433,6 +444,43 @@ test('decide: a tub pre-heats on a cheaper night before the bath day, once its m
   const same = water.decide({ ...opts, quarters: prices(true, 0.005, 0.005) });
   assert.strictEqual(same.demand, false, JSON.stringify(same.reason));
   assert.ok(same.nextStart >= midnight(TZ, '2026-11-20'), new Date(same.nextStart).toISOString());
+});
+
+test('decide: a tub already warm for a ready time gets a top-up: heating starts, then ready is reached', () => {
+  const day = midnight(TZ, '2026-11-20');
+  const use = { start: day + 18 * H, end: day + 19.5 * H };
+  const later = { start: use.start + 24 * H, end: use.end + 24 * H };
+  const flat = Array.from({ length: 40 * 4 }, (_, i) => ({ start: day + 8 * H + i * Q, price: 0.1 }));
+  const at = (h, extra = {}) => {
+    const now = day + h * H;
+    return water.decide({ ...base, keep: null, ready: 37, temperature: 37.8, outdoor: 5, useList: [use, later], usePriceSkips: false, timeZone: TZ, topUp: true, quarters: flat.filter((q) => q.start + Q > now), now, ...extra });
+  };
+  // In the hold and warm: not ready yet, the top-up is told as planned at 17:30-17:45.
+  const waiting = at(16);
+  assert.strictEqual(waiting.demand, false);
+  assert.deepStrictEqual(waiting.reason, { code: 'waiting', args: { ready: use.start, start: day + 17.5 * H } });
+  assert.strictEqual(waiting.mainEnd, day + 17.75 * H);
+  assert.strictEqual(water.readyNews(waiting, null), false);
+  assert.strictEqual(water.heatingNews(day + 16 * H, waiting, {}, 16 * 60), 'planned');
+  // It heats, above the water so the tub's own thermostat follows.
+  const heating = at(17.5);
+  assert.strictEqual(heating.demand, true);
+  assert.strictEqual(water.state(heating, day + 17.5 * H), 'heating');
+  assert.strictEqual(water.heatingNews(day + 17.5 * H, heating, {}), 'started');
+  assert.strictEqual(water.readyNews(heating, null), false);
+  assert.strictEqual(water.heatTarget(heating, 37, 40), 39);
+  // Started and told: it goes on to its end, then ready is reached and held.
+  const told = { startedFor: use.start, topUpFor: use.start, heatingNow: true };
+  assert.strictEqual(at(17.6, told).demand, true);
+  const ready = at(17.75, told);
+  assert.strictEqual(ready.reason.code, 'ready_hold');
+  assert.strictEqual(water.readyNews(ready, null), true);
+  // A main heating that has started already: no top-up after it.
+  assert.strictEqual(at(17.5, { startedFor: use.start }).reason.code, 'ready_hold');
+  // Not above Maximum, not over the price ceiling, and not without topUp (a water heater).
+  assert.strictEqual(at(17.5, { temperature: 39.8 }).demand, false);
+  assert.strictEqual(at(17.5, { ceiling: 0.05 }).demand, false);
+  assert.strictEqual(at(17.5, { topUp: false }).reason.code, 'ready_hold');
 });
 
 test('heatTarget: the highest the plan heats to in this run for cheap hours, the ready temperature otherwise', () => {
