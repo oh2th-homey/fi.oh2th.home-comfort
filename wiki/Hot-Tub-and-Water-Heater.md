@@ -202,6 +202,8 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
 1. **Safety first**: at Maximum it stops. Over the home's price ceiling (Home Controller:
    **Expensive above**) it doesn't heat at all, not even for Keep, except in a Water Heater's night
    block and while **Heating ready** turned on by hand is running; **Heating held by the price ceiling** runs when the water falls below Keep meanwhile.
+   A Hot Tub that was ready for a ready time, or had started heating for it, is still held until
+   **Keep ready for** ends, whatever the price.
    Otherwise a Water Heater below Keep heats.
 2. **From the ready time** it holds the target temperature for **Keep ready for**. Ready reached
    within **Hold before ready time** of it is held too, so the water doesn't cool again before

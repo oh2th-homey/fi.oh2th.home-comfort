@@ -513,6 +513,27 @@ test('decide: a tub is ready at most 10 minutes before Ready ahead at a flat pri
   assert.strictEqual(cheap.demand, true);
 });
 
+test('decide: a tub holds an accepted use to its end over the price ceiling', () => {
+  const start = midnight(TZ, '2026-11-20') + 18 * H;
+  const use = { start, end: start + 1.5 * H };
+  const at = (now, extra = {}) => {
+    const quarters = Array.from({ length: 40 }, (_, i) => ({ start: now + i * Q, price: 0.5 }));
+    return water.decide({ ...base, keep: null, ready: 37, temperature: 37, outdoor: 5, now, quarters, useList: [use], usePriceSkips: false, timeZone: TZ, topUp: true, ceiling: 0.3, priceLimit: 0.3, reachedFor: start, startedFor: start, ...extra });
+  };
+  const inUse = at(start + 2 * Q);
+  assert.strictEqual(inUse.reason.code, 'in_use');
+  assert.strictEqual(water.announcedDemand(inUse), true);
+  assert.strictEqual(at(start + 2 * Q, { temperature: 36.4 }).demand, true);
+  assert.strictEqual(at(start - Q).reason.code, 'ready_hold');
+  // Heating had started but ready wasn't reached by the start: it goes on.
+  assert.strictEqual(at(start + Q, { reachedFor: null, temperature: 36 }).demand, true);
+  // Never started: nothing heats over the ceiling, nor after the use.
+  assert.strictEqual(at(start + Q, { reachedFor: null, startedFor: null, temperature: 34 }).reason.code, 'over_ceiling');
+  assert.strictEqual(at(use.end, { useList: [] }).demand, false);
+  // A water heater doesn't hold.
+  assert.strictEqual(at(start + Q, { hold: false, temperature: 36 }).reason.code, 'over_ceiling');
+});
+
 test('heatTarget: the highest the plan heats to in this run for cheap hours, the ready temperature otherwise', () => {
   const plan = { heat: [true, true, true, false, true], temps: [36, 37.2, 38.4, 39.5, 39.3] };
   assert.strictEqual(water.heatTarget({ demand: true, reason: { code: 'heating' }, plan }, 37, 40), 39.5);
