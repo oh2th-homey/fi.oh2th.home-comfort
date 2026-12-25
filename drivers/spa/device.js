@@ -22,9 +22,13 @@ module.exports = class spaDevice extends waterDevice {
   }
 
   /**
-   * @description No keep: between ready times the tub's own controller holds the water (filter cycles, frost
-   * protection), and the plan counts on the temperature its filter cycles were seen to heat to.
+   * @description The Home Controller's outdoor forecast, when it has one.
    */
+  surroundingsForecast(now) {
+    const controller = this.homey.app.findController();
+    return controller ? controller.forecastPoints(now) : null;
+  }
+
   /**
    * @description The home's Expensive above (Home Controller) skips a ready time: no own Price limit.
    */
@@ -39,6 +43,10 @@ module.exports = class spaDevice extends waterDevice {
     return false;
   }
 
+  /**
+   * @description No keep: between ready times the tub's own controller holds the water (filter cycles, frost
+   * protection), and the plan counts on the temperature its filter cycles were seen to heat to.
+   */
   keepTemperature() {
     return null;
   }

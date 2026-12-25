@@ -227,6 +227,8 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    earlier, for example from morning to mid-afternoon for an evening bath, is pre-heating; when the
    water then only cools to the target temperature, a short top-up just before **Ready ahead** is the
    main heating: **Heating started for a ready time** runs as it starts and **Ready reached** as it ends.
+   With the Home Controller's outdoor forecast on, a Hot Tub's plan counts the heat lost by how the outdoor
+   temperature is forecast to change from now.
 4. **Storing heat** (Hot Tub): between ready times, and while the prices of the next main heating
    aren't known yet, it may heat on a cheap night, at most to the target temperature, so that its filter
    cycles need less heating at higher prices later. Only on prices already known, only when it
