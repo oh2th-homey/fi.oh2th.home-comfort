@@ -1,6 +1,6 @@
 'use strict';
 
-const { localTime, isTime, addDays } = require('oh2th-homey-helpers');
+const { localTime, isTime, addDays, mirrorStates } = require('oh2th-homey-helpers');
 const waterDevice = require('../water-device');
 const water = require('../../lib/water');
 
@@ -9,6 +9,8 @@ const UNKNOWN_OUTDOOR = 0;
 // The Rest temperature, set on the device; a flow can read it on any path.
 const REST = 'target_temperature.rest';
 const REST_DEFAULT = 32;
+// The state logged to Insights, as a hidden on/off sub-capability: heating in general is the demand's own log.
+const LOGGED_STATES = { enum_water_state: ['preheating'] };
 const FILTER_KEYS = ['filter_cycles', 'filter_minutes', 'filter2_min_minutes', 'filter1_from', 'filter1_to', 'filter2_from', 'filter2_to'];
 
 module.exports = class spaDevice extends waterDevice {
@@ -53,7 +55,7 @@ module.exports = class spaDevice extends waterDevice {
 
   /**
    * @description The Rest temperature (issue #55) is set on the device, like the Target temperature: its options again
-   * for devices that got it on an update (all of them together), and a start value when it has none.
+   * for devices that got it on an update (all of them together), and a start value when it has none. Then the logged state.
    */
   async checkCapabilities() {
     const result = await super.checkCapabilities();
@@ -62,6 +64,7 @@ module.exports = class spaDevice extends waterDevice {
       if (options) await this.setCapabilityOptions(REST, options).catch(this.error);
       if (this.restTemperature() === null) await this.setValue(REST, this.startRest());
     }
+    await mirrorStates(this, LOGGED_STATES);
     return result;
   }
 

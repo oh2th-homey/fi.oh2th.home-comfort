@@ -22,6 +22,8 @@ Add device → Adaptive Home Comfort → **Sauna**, then choose:
 - **Left on**: on when a session lasts longer than **Left on after** (settings).
 - The temperature, humidity and power.
 
+Homey Insights logs when the sauna was **Heating**, **Ready** and **In use**.
+
 ## How a session goes
 
 1. **Heating**: the stove draws power, or (without a meter) the temperature rises by a few degrees
