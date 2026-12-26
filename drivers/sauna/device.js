@@ -1,10 +1,12 @@
 'use strict';
 
-const { localTime, updateCapabilities } = require('oh2th-homey-helpers');
+const { localTime, mirrorStates, updateCapabilities } = require('oh2th-homey-helpers');
 const mainDevice = require('../main-device');
 const sauna = require('../../lib/sauna');
 
 const STATE = 'enum_sauna_state';
+// The states logged to Insights, as hidden on/off sub-capabilities.
+const LOGGED_STATES = { [STATE]: ['heating', 'ready', 'in_use'] };
 const HUMIDITY = 'measure_humidity';
 const POWER = 'measure_power';
 // A sauna temperature not updated for this long counts as unknown.
@@ -33,13 +35,15 @@ module.exports = class saunaDevice extends mainDevice {
   }
 
   /**
-   * @description The manifest's capabilities, plus humidity and power when their sources are chosen.
+   * @description The manifest's capabilities, plus humidity and power when their sources are chosen, and the logged states.
    */
   async checkCapabilities() {
     const capabilities = [...(this.driver.manifest.capabilities || [])];
     if (this.getStoreValue('humidity')) capabilities.push(HUMIDITY);
     if (this.getStoreValue('power')) capabilities.push(POWER);
-    return updateCapabilities(this, capabilities, this.getCapabilities());
+    const result = await updateCapabilities(this, capabilities, this.getCapabilities());
+    await mirrorStates(this, LOGGED_STATES);
+    return result;
   }
 
   async setCapabilityValues(check = false) {

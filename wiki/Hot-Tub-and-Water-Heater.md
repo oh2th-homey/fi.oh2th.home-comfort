@@ -94,7 +94,7 @@ form, a virtual device updated by a flow can pass it on. To change the choices l
   *Cheap hours for 18:00*, or a Hot Tub storing heat, reason *Storing heat in cheap hours*), **Heating** (the main heating, reason *Heating for 18:00*, or heating
   demand is on otherwise), **Ready** (at the target temperature for a ready time;
   a Hot Tub that reached it in the hold may still store heat above it in cheap hours before the use), **Waiting** (nothing to heat yet), **Stopped** (no water temperature, or at
-  Maximum) or **Off** (the mode is Off).
+  Maximum) or **Off** (the mode is Off). Homey Insights logs when a Hot Tub was **Pre-heating**.
 - **Expected start**: when heating starts next, for example `16:05` or `Sun 16:05`; `Now` while
   heating, `-` when nothing is planned. While learning it is the latest safe start, so it moves
   later as the device learns and as the water cools more slowly than feared.
