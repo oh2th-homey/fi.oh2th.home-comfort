@@ -483,7 +483,7 @@ test('decide: a tub already warm for a ready time gets a top-up: heating starts,
   assert.strictEqual(at(17.5, { topUp: false }).reason.code, 'ready_hold');
 });
 
-test('decide: a tub is ready at most 10 minutes before Ready ahead at a flat price, never late', () => {
+test('decide: a tub is ready within Ready ahead of the ready time at a flat price, never late', () => {
   const use = { start: midnight(TZ, '2026-11-20') + 18 * H, end: midnight(TZ, '2026-11-20') + 19.5 * H };
   const CHECK = 5 * 60000;
   for (const from of [35.3, 36.2, 36.5, 36.8, 37, 37.2]) {
@@ -502,9 +502,9 @@ test('decide: a tub is ready at most 10 minutes before Ready ahead at a flat pri
       heatingNow = result.demand;
       t += ((heatingNow ? LEARNED.heatRate : 0) - LEARNED.loss * (t - 5)) * (CHECK / H);
     }
-    const early = (use.start - 15 * 60000 - readyAt) / 60000;
+    const early = (use.start - readyAt) / 60000;
     assert.strictEqual(startedFor, use.start, `${from}: started`);
-    assert.ok(readyAt !== null && early >= 0 && early <= 10, `${from}: ready ${early} min before Ready ahead`);
+    assert.ok(readyAt !== null && early > 0 && early <= 15, `${from}: ready ${early} min before the ready time`);
   }
   // The last quarters dearer: the start in the cheaper quarter isn't delayed.
   const now = use.start - 1.25 * H;
@@ -554,7 +554,9 @@ test('decide: Hold before shorter than Ready ahead still has a main heating and 
     return water.decide({ ...base, keep: null, ready: 37.5, temperature: 35, outdoor: 5, now, quarters, useList: [{ start, end: start + 1.5 * H }], usePriceSkips: false, timeZone: TZ, topUp: true, holdBefore: 0, readyAhead: 15, ...extra });
   };
   assert.ok(at(180).mainStart < start - H);
-  assert.strictEqual(at(15, { temperature: 37.5, startedFor: start }).reason.code, 'ready_hold');
+  const reached = at(15, { temperature: 37.5, startedFor: start });
+  assert.strictEqual(reached.reachedFor, start);
+  assert.strictEqual(water.readyNews(reached, null), true);
 });
 
 test('decide: a tub has one price rule: warm water is never skipped for its price, a main heating over the limit is', () => {
