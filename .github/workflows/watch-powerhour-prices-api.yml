@@ -13,9 +13,9 @@ permissions:
 
 env:
   UPSTREAM: gruijter/com.gruijter.powerhour
-  DOC: README.prices-api.md
-  # The version the code was written against (beta-v9, 2026-11-04). Newer commits to the doc are reported.
-  BASELINE: 1932f469502bc20a3f92c664353e5e579f0365fb
+  DOC: manual/README.prices-api.md
+  # The version the code was written against (v9.2.1, 2026-12-01). Newer commits to the doc are reported.
+  BASELINE: fdec18177128b1c1df50ccd2515e5fa606d9550d
   LABEL: Home Controller
 
 jobs:

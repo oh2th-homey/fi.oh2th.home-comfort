@@ -20,7 +20,7 @@ function entry(deviceId, { commodity = 'power', tariffType = 'dynamic', priceInt
 test('apiPowerDevices lists electricity devices only, with tariff type and interval', () => {
   const response = {
     generatedAt: '2026-11-13T10:00:00.000Z',
-    prices: [entry('a'), entry('gas', { commodity: 'gas' }), entry('b', { tariffType: 'fixed', priceInterval: 60 }), { deviceId: '' }, null]
+    prices: [entry('a'), entry('gas', { commodity: 'gas' }), entry('water', { commodity: 'water', tariffType: 'fixed' }), entry('b', { tariffType: 'fixed', priceInterval: 60 }), { deviceId: '' }, null]
   };
   assert.deepStrictEqual(prices.apiPowerDevices(response), [
     { id: 'a', name: 'Device a', tariffType: 'dynamic', currency: '€', interval: 15 },
