@@ -2541,7 +2541,7 @@
                 "en": "min"
               },
               "hint": {
-                "en": "Ready this long before the ready time."
+                "en": "Ready at most about this long before the ready time."
               }
             },
             {
