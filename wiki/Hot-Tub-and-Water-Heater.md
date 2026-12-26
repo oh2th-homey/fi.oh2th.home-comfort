@@ -128,7 +128,8 @@ form, a virtual device updated by a flow can pass it on. To change the choices l
   cycles and frost protection.
 - **Maximum**: heating demand always stops here.
 - **Ready time**: **Ready at** (the time of day you want the water ready, empty for none), **Ready
-  ahead** (0–30 minutes: be ready this long before it, default 15), **Keep ready for**, the days
+  ahead** (0–30 minutes, default 15: a Water Heater is ready this long before it, a Hot Tub within
+  this long before it), **Keep ready for**, the days
   of the week, **Hold before ready time** and **Ready by hand at most**. One-off ready times and
   skipped ones come from flows;
   the **Set ready time** card sets Ready at, Ready ahead and the days together.
@@ -213,7 +214,7 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    temperature in cheap quarters (heat stored for the bath), so the water can be ready before
    **Ready ahead** when the quarters just before it are dearer. During the bath the plan lets the
    water fall to 0.5 °C below the target (the hold's band), so on other days it reaches the target
-   in the last quarter before **Ready ahead** and heats a little above it for the bath. When that heating ends, **Heating demand started** runs again with the
+   within **Ready ahead** of the ready time and heats a little above it for the bath. When that heating ends, **Heating demand started** runs again with the
    target temperature, so the tub holds that and not the higher one.
 3. **Before a ready time** it picks the cheapest quarters, counting the heat lost while waiting. Until
    it has learned the heating curve (about a day or two of heating and waiting), it heats only
@@ -236,13 +237,14 @@ on** → **Ready at 06:00**. The one-off ready time plans the night's cheapest b
    only once the temperature its filter cycles heat to has been learned. Silent, like pre-heating.
 5. **Latest safe start**: when waiting longer would miss the ready time, it heats now, whatever
    the price. This covers a wrong model and late prices. It counts the water cooling until the
-   start and aims to be ready **Ready ahead** minutes early. While little is learned it assumes a slower
+   start and aims to be ready **Ready ahead** minutes early (a Hot Tub: a third of it). While little is learned it assumes a slower
    heater (80 %) and faster heat loss while heating (125 %) than learned; this margin shrinks as
    heating and waiting are seen, and after about 6 hours of heating and 24 hours of waiting it
    times by the learned curve.
    The plan heats in whole quarters. A Hot Tub starts its main heating partway through the first one
-   when that is early enough, so the water is ready close to **Ready ahead**, usually within 10 minutes
-   before it.
+   when that is early enough, so the water is usually ready within **Ready ahead** of the ready time: with
+   15 minutes and a ready time of 18:00, between 17:45 and 18:00. It can be ready earlier when the last
+   quarters are dearer or the water warms faster than learned, and a few minutes late when it warms slower.
 
 In standing water the warm water rises, so a sensor near the surface reads high until the
 circulation mixes the water. The device plans still water with the reading minus this **mixing
